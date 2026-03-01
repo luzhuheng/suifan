@@ -1,0 +1,19 @@
+# Go
+/bin/
+/pkg/
+/src/
+*.exe
+*.test
+*.prof
+.idea
+.vscode
+
+# Wails
+build/
+frontend/dist/
+frontend/node_modules/
+wailsjs/
+
+# User Data
+*.db
+*.log

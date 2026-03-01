@@ -1,0 +1,131 @@
+package core
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"regexp"
+	"strings"
+
+	"anime-rss-downloader/app/models"
+
+	"github.com/PuerkitoBio/goquery"
+	"gorm.io/gorm"
+)
+
+type BangumiService struct {
+	db *gorm.DB
+}
+
+func NewBangumiService(db *gorm.DB) *BangumiService {
+	return &BangumiService{db: db}
+}
+
+func (s *BangumiService) AddSubscription(rssURL string) error {
+	// 1. 校验 URL
+	if !strings.HasPrefix(rssURL, "https://mikanani.me/RSS/Bangumi") {
+		return errors.New("无效的 RSS URL: 必须以 https://mikanani.me/RSS/Bangumi 开头")
+	}
+
+	// 2. 提取 bangumiId
+	re := regexp.MustCompile(`bangumiId=(\d+)`)
+	matches := re.FindStringSubmatch(rssURL)
+	if len(matches) < 2 {
+		return errors.New("无法从 URL 中提取 bangumiId")
+	}
+	bangumiId := matches[1]
+
+	// 3. 检查数据库中是否存在
+	var existingInfo models.AnimeInfo
+	result := s.db.Where("bangumi_id = ?", bangumiId).First(&existingInfo)
+	
+	if result.Error != nil {
+		if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+			// 未找到，获取并解析
+			info, err := s.fetchAndParseBangumi(bangumiId)
+			if err != nil {
+				return fmt.Errorf("获取番剧信息失败: %w", err)
+			}
+			
+			// 保存到数据库
+			if err := s.db.Create(info).Error; err != nil {
+				return fmt.Errorf("保存番剧信息失败: %w", err)
+			}
+		} else {
+			return fmt.Errorf("数据库错误: %w", result.Error)
+		}
+	}
+
+	// 4. 保存 RSS 链接
+	rss := models.RSS{Link: rssURL}
+	// 使用 FirstOrCreate 避免重复，或者处理错误
+	if err := s.db.Create(&rss).Error; err != nil {
+		// 如果是唯一约束失败，说明已经存在，可以忽略
+		if !strings.Contains(err.Error(), "UNIQUE constraint failed") && !strings.Contains(err.Error(), "Duplicate entry") {
+             return fmt.Errorf("保存 RSS 链接失败: %w", err)
+		}
+	}
+
+	return nil
+}
+
+func (s *BangumiService) fetchAndParseBangumi(bangumiId string) (*models.AnimeInfo, error) {
+	url := fmt.Sprintf("https://mikanani.me/Home/Bangumi/%s", bangumiId)
+	resp, err := http.Get(url)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("received status code %d", resp.StatusCode)
+	}
+
+	doc, err := goquery.NewDocumentFromReader(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+
+	info := &models.AnimeInfo{
+		BangumiID: bangumiId,
+	}
+
+	// Parse Title
+	info.Title = doc.Find(".bangumi-title").Text()
+
+	// Parse Info nodes
+	// 5个class="bangumi-info"节点，信息依次为：放送日期、总集数、放送开始、官方网站、Bangumi番组计划链接
+	doc.Find(".bangumi-info").Each(func(i int, s *goquery.Selection) {
+		text := strings.TrimSpace(s.Text())
+		switch i {
+		case 0:
+			info.BroadcastDate = text
+		case 1:
+			info.TotalEpisodes = text
+		case 2:
+			info.BroadcastStart = text
+		case 3:
+			info.OfficialWebsite = text
+		case 4:
+			info.ProjectLink = text
+		}
+	})
+
+	// Parse Poster
+	// class="bangumi-poster" style="background-image: url('/images/Bangumi/202510/02a0fa4c.jpg?width=400&height=560&format=webp');"
+	style, exists := doc.Find(".bangumi-poster").Attr("style")
+	if exists {
+		// Extract URL from style
+		re := regexp.MustCompile(`url\('([^']+)'\)`)
+		matches := re.FindStringSubmatch(style)
+		if len(matches) >= 2 {
+			info.PosterURL = matches[1]
+			// Handle relative URL if necessary. Mikan usually uses relative paths like /images/...
+			if strings.HasPrefix(info.PosterURL, "/") {
+				info.PosterURL = "https://mikanani.me" + info.PosterURL
+			}
+		}
+	}
+
+	return info, nil
+}
