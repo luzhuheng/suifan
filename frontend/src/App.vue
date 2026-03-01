@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import AnimeTracker from './components/AnimeTracker.vue'
+import HomePage from './pages/HomePage.vue'
 </script>
 
 <template>
-  <AnimeTracker />
+  <HomePage />
 </template>
 
 <style>
