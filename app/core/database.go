@@ -2,7 +2,7 @@ package core
 
 import (
 	"anime-rss-downloader/app/models"
-	"gorm.io/driver/sqlite"
+	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 )
 

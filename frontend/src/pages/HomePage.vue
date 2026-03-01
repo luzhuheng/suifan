@@ -42,117 +42,64 @@ import NavBar from '../components/NavBar.vue';
 import AnimeCard from '../components/AnimeCard.vue';
 import AddSubscriptionModal from '../components/AddSubscriptionModal.vue';
 import AnimeDetailModal from '../components/AnimeDetailModal.vue';
-import type { Anime, Episode } from '../types/anime';
+import type { Anime } from '../types/anime';
+import { apiClient } from '../api/client';
 
 const showAddModal = ref(false);
 const selectedAnime = ref<Anime | null>(null);
 const animeList = ref<Anime[]>([]);
 
-// 使用示例数据初始化
-onMounted(() => {
-  animeList.value = [
-    {
-      id: '1',
-      title: '进击的巨人 最终季',
-      description: '艾伦·耶格尔掌握新力量，对抗巨人的史诗战役最终季继续。',
-      coverImage: 'https://ai-public.mastergo.com/ai/img_res/1772387975170a3K9mP2xQ7vN4rT8wY.jpg',
-      lastUpdated: '2023-04-15',
+const addSubscription = async (payload: { rssUrl: string; animeTitle: string }) => {
+  try {
+    await apiClient.addBangumiSubscription(payload.rssUrl);
+    showAddModal.value = false;
+    await fetchAnimeList();
+  } catch (error) {
+    console.error('Failed to add subscription:', error);
+    alert('Failed to add subscription. Please check the console for details.');
+  }
+};
+
+const fetchAnimeList = async () => {
+  try {
+    const res = await apiClient.getAnimeList(1, 100);
+    animeList.value = res.items.map(info => ({
+      id: info.bangumi_id,
+      title: info.title,
+      description: info.official_website || '暂无描述',
+      coverImage: info.poster_url || '',
+      lastUpdated: info.broadcast_date || '',
       status: 'active',
-      episodes: [
-        { number: 1, title: '最终季 第一部分', releaseDate: '2023-01-10', status: 'Downloaded' },
-        { number: 2, title: '最终季 第二部分', releaseDate: '2023-01-17', status: 'Downloaded' },
-        { number: 3, title: '最终季 第三部分', releaseDate: '2023-01-24', status: 'Downloading' },
-        { number: 4, title: '最终季 第四部分', releaseDate: '2023-01-31', status: 'Not Downloaded' }
-      ]
-    },
-    {
-      id: '2',
-      title: '鬼灭之刃 刀匠村篇',
-      description: '炭治郎与朋友们面临新的挑战，继续与恶鬼的战斗。',
-      coverImage: 'https://ai-public.mastergo.com/ai/img_res/1772387975170b4L8nQ3yR6sU9vW2xZ.jpg',
-      lastUpdated: '2023-05-20',
-      status: 'active',
-      episodes: [
-        { number: 1, title: '开篇', releaseDate: '2023-04-01', status: 'Downloaded' },
-        { number: 2, title: '训练篇', releaseDate: '2023-04-08', status: 'Downloaded' },
-        { number: 3, title: '战斗篇', releaseDate: '2023-04-15', status: 'Not Downloaded' }
-      ]
-    },
-    {
-      id: '3',
-      title: '咒术回战 第二季',
-      description: '虎杖悠仁加入东京都立咒术高等专门学校，掌握咒力并对抗诅咒。',
-      coverImage: 'https://ai-public.mastergo.com/ai/img_res/1772387975170c5M7oR4tS8vX1yA3zC.jpg',
-      lastUpdated: '2023-06-10',
-      status: 'active',
-      episodes: [
-        { number: 1, title: '新挑战', releaseDate: '2023-05-01', status: 'Downloaded' },
-        { number: 2, title: '力量觉醒', releaseDate: '2023-05-08', status: 'Not Downloaded' }
-      ]
-    },
-    {
-      id: '4',
-      title: '海贼王 最终章',
-      description: '蒙奇·D·路飞成为海贼王的旅程即将迎来期待已久的最终章。',
-      coverImage: 'https://ai-public.mastergo.com/ai/img_res/1772387975170d6N9pS5uT7wY2zB4aD.jpg',
-      lastUpdated: '2023-07-05',
-      status: 'active',
-      episodes: [
-        { number: 1, title: '最终旅程开始', releaseDate: '2023-06-15', status: 'Downloaded' },
-        { number: 2, title: '新盟友', releaseDate: '2023-06-22', status: 'Not Downloaded' }
-      ]
-    }
-  ];
-});
+      episodes: [] // API does not return episodes in the list
+    }));
+  } catch (error) {
+    console.error('Failed to fetch anime list:', error);
+  }
+};
 
 const viewAnimeDetails = (anime: Anime) => {
   selectedAnime.value = anime;
 };
 
-const addSubscription = (payload: { rssUrl: string; animeTitle: string }) => {
-  const { rssUrl, animeTitle } = payload;
-  
-  const newAnime: Anime = {
-    id: Date.now().toString(),
-    title: animeTitle,
-    description: '简介将从 RSS 源获取',
-    coverImage: 'https://ai-public.mastergo.com/ai/img_res/1772387975170e7O1qT6vU8xZ3aC5bE.jpg',
-    lastUpdated: new Date().toISOString().split('T')[0] || '',
-    status: 'active',
-    episodes: []
-  };
-  
-  animeList.value.push(newAnime);
-  showAddModal.value = false;
-};
-
-const downloadEpisode = (episode: Episode) => {
-  episode.status = 'Downloading';
-  setTimeout(() => {
-    episode.status = 'Downloaded';
-  }, 2000);
-};
-
 const downloadAll = (anime: Anime) => {
-  anime.episodes.forEach(episode => {
-    if (episode.status !== 'Downloaded') {
-      episode.status = 'Downloading';
-      setTimeout(() => {
-        episode.status = 'Downloaded';
-      }, 2000);
-    }
-  });
+  console.log('Download all for', anime.title);
+};
+
+const downloadEpisode = (episode: any) => {
+  console.log('Download episode', episode);
 };
 
 const unsubscribe = (anime: Anime) => {
-  animeList.value = animeList.value.filter(item => item.id !== anime.id);
-  selectedAnime.value = null;
+  console.log('Unsubscribe', anime.title);
 };
 
 const refreshAnime = (anime: Anime) => {
-  // 模拟刷新动漫信息
-  anime.lastUpdated = new Date().toISOString().split('T')[0] || '';
+  console.log('Refresh', anime.title);
 };
+
+onMounted(() => {
+  fetchAnimeList();
+});
 </script>
 
 <style scoped>

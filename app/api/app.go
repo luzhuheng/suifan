@@ -4,7 +4,14 @@ import (
 	"context"
 	"fmt"
 	"anime-rss-downloader/app/core"
+	"anime-rss-downloader/app/models"
 )
+
+// AnimeListResponse defines the response structure for anime list
+type AnimeListResponse struct {
+	Total int64              `json:"total"`
+	Items []models.AnimeInfo `json:"items"`
+}
 
 // App struct
 type App struct {
@@ -63,4 +70,21 @@ func (a *App) AddBangumiSubscription(url string) string {
 		return "错误: " + err.Error()
 	}
 	return "成功添加 Bangumi 订阅"
+}
+
+// GetAnimeList retrieves anime list with pagination
+func (a *App) GetAnimeList(page, pageSize int) (*AnimeListResponse, error) {
+	if a.bangumiService == nil {
+		return nil, fmt.Errorf("服务未初始化")
+	}
+
+	infos, total, err := a.bangumiService.GetAnimeInfos(page, pageSize)
+	if err != nil {
+		return nil, err
+	}
+
+	return &AnimeListResponse{
+		Total: total,
+		Items: infos,
+	}, nil
 }

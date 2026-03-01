@@ -26,8 +26,6 @@ go mod tidy
 
 # 初始化前端 (如果尚未初始化)
 cd frontend
-# 使用 Vue + TypeScript 模板
-npm create vite@latest . -- --template vue-ts
 npm install
 npm run build
 cd ..

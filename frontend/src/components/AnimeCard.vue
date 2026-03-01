@@ -7,7 +7,7 @@
       <img 
         :src="anime.coverImage" 
         alt="Anime Cover" 
-        class="w-full h-48 object-cover"
+        class="w-[400px] h-[560px] object-cover"
       />
       <div class="absolute top-2 right-2 bg-black bg-opacity-50 text-white text-xs px-2 py-1 rounded">
         {{ anime.episodes.length }} 集

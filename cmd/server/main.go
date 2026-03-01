@@ -1,26 +1,30 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"log"
 	"net/http"
+
 	"anime-rss-downloader/app/api"
+	"anime-rss-downloader/app/web"
 )
 
 func main() {
 	app := api.NewApp()
-	
-	// Simple API wrapper for Headless mode
-	http.HandleFunc("/api/add", func(w http.ResponseWriter, r *http.Request) {
-		url := r.URL.Query().Get("url")
-		if url == "" {
-			fmt.Fprintf(w, "URL required")
-			return
-		}
-		result := app.AddSubscription(url)
-		fmt.Fprintf(w, result)
-	})
+	// Initialize the application context
+	app.Startup(context.Background())
 
-	fmt.Println("Server running on :8080")
-	fmt.Println("Use /api/add?url=RSS_URL to add subscription")
-	http.ListenAndServe(":8080", nil)
+	// Initialize the HTTP server
+	mux := web.NewServer(app)
+
+	port := ":8080"
+	fmt.Printf("Server running on http://localhost%s\n", port)
+	fmt.Println("Endpoints:")
+	fmt.Println("  POST /api/subscriptions/bangumi")
+	fmt.Println("  GET  /api/bangumi/list")
+	
+	if err := http.ListenAndServe(port, mux); err != nil {
+		log.Fatal(err)
+	}
 }

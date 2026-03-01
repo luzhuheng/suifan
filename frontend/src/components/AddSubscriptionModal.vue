@@ -24,11 +24,11 @@
           />
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">动漫标题</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">动漫标题 (可选)</label>
           <input 
             v-model="animeTitle"
             type="text" 
-            placeholder="请输入动漫标题"
+            placeholder="留空则自动获取"
             class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
@@ -75,7 +75,7 @@ watch(() => props.show, (newVal) => {
 });
 
 const handleSubmit = () => {
-  if (!rssUrl.value || !animeTitle.value) return;
-  emit('submit', { rssUrl: rssUrl.value, animeTitle: animeTitle.value });
+  if (!rssUrl.value) return;
+  emit('submit', { rssUrl: rssUrl.value, animeTitle: animeTitle.value || '' });
 };
 </script>

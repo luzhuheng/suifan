@@ -69,8 +69,34 @@ func (s *BangumiService) AddSubscription(rssURL string) error {
 	return nil
 }
 
+// GetAnimeInfos 分页查询番剧信息
+func (s *BangumiService) GetAnimeInfos(page, pageSize int) ([]models.AnimeInfo, int64, error) {
+	var infos []models.AnimeInfo
+	var total int64
+
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 {
+		pageSize = 10
+	}
+
+	offset := (page - 1) * pageSize
+
+	if err := s.db.Model(&models.AnimeInfo{}).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	if err := s.db.Limit(pageSize).Offset(offset).Find(&infos).Error; err != nil {
+		return nil, 0, err
+	}
+
+	return infos, total, nil
+}
+
 func (s *BangumiService) fetchAndParseBangumi(bangumiId string) (*models.AnimeInfo, error) {
-	url := fmt.Sprintf("https://mikanani.me/Home/Bangumi/%s", bangumiId)
+	// url := fmt.Sprintf("https://mikanani.me/Home/Bangumi/%s", bangumiId)
+	url := fmt.Sprintf("https://mikanime.tv/Home/Bangumi/%s", bangumiId)
 	resp, err := http.Get(url)
 	if err != nil {
 		return nil, err

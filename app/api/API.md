@@ -2,7 +2,7 @@
 
 本文档定义了前端（Wails GUI 和 Web Server）与后端交互的接口规范。
 由于采用 Wails 和 Web Server 双模式：
-1. **Wails 模式**: 前端通过 `window.go.main.App` 直接调用后端方法（Promise 风格）。
+1. **Wails 模式**: 前端通过 `window.go.api.App` 直接调用后端方法（Promise 风格）。
 2. **Web Server 模式**: 前端通过 RESTful API 调用后端接口。
 
 为了统一开发体验，建议在前端封装一层 `ApiClient`，根据运行环境（`wails` 或 `web`）自动切换调用方式。
@@ -89,6 +89,18 @@ interface RSS {
 *   **Web API**: `POST /api/subscriptions/bangumi`
     *   Body: `{ "url": "https://mikanani.me/RSS/Bangumi?bangumiId=..." }`
 
+#### 6. 获取 Bangumi 订阅列表
+*   **功能**: 分页查询已订阅的 Bangumi 番剧信息。
+*   **Wails**: `App.GetAnimeList(page: int, pageSize: int) -> Promise<AnimeListResponse>`
+*   **Web API**: `GET /api/bangumi/list?page=1&pageSize=10`
+*   **Response**:
+    ```json
+    {
+      "total": 100,
+      "items": [ ...AnimeInfo objects... ]
+    }
+    ```
+
 ---
 
 ### B. 剧集管理 (Episodes)
@@ -135,7 +147,7 @@ const isWails = window.runtime !== undefined; // 简单判断是否在 Wails 环
 export const api = {
   async getSubscriptions(): Promise<Anime[]> {
     if (isWails) {
-      return window.go.main.App.GetSubscriptionList();
+      return window.go.api.App.GetSubscriptionList();
     } else {
       const res = await fetch('/api/subscriptions');
       return res.json();
@@ -144,7 +156,7 @@ export const api = {
 
   async addSubscription(url: string): Promise<Anime> {
     if (isWails) {
-      return window.go.main.App.AddSubscription(url);
+      return window.go.api.App.AddSubscription(url);
     } else {
       const res = await fetch('/api/subscriptions', {
         method: 'POST',
