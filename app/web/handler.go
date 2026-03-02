@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"anime-rss-downloader/app/api"
+	"anime-rss-downloader/app/models"
 )
 
 // Handler handles HTTP requests
@@ -89,4 +90,32 @@ func (h *Handler) AddSubscription(w http.ResponseWriter, r *http.Request) {
 	}
 	result := h.app.AddSubscription(url)
 	fmt.Fprint(w, result)
+}
+
+// HandleConfig handles getting and saving config
+// GET/POST /api/config
+func (h *Handler) HandleConfig(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		config := h.app.GetConfig()
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(config); err != nil {
+			http.Error(w, "Failed to encode config", http.StatusInternalServerError)
+		}
+		return
+	}
+
+	if r.Method == http.MethodPost {
+		var config models.Config
+		if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
+			http.Error(w, "Invalid JSON body", http.StatusBadRequest)
+			return
+		}
+
+		result := h.app.SaveConfig(config)
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Write([]byte(result))
+		return
+	}
+
+	http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 }

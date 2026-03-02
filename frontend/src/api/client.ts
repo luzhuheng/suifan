@@ -1,4 +1,5 @@
 import type { AnimeListResponse } from '../types/anime';
+import type { Config } from '../types/config';
 
 // 扩展 window 对象以包含基于 API.md 描述的 Wails 运行时
 declare global {
@@ -8,6 +9,8 @@ declare global {
         App?: {
           AddBangumiSubscription(url: string): Promise<string>;
           GetAnimeList(page: number, pageSize: number): Promise<AnimeListResponse>;
+          GetConfig(): Promise<Config>;
+          SaveConfig(config: Config): Promise<string>;
         };
       };
     };
@@ -84,6 +87,59 @@ export class ApiClient {
       }
       
       return response.json();
+    }
+  }
+
+  /**
+   * 获取应用配置
+   * Wails: App.GetConfig()
+   * Web: GET /api/config
+   */
+  async getConfig(): Promise<Config> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.GetConfig();
+      } catch (err) {
+        console.error('Wails GetConfig error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/config`);
+      
+      if (!response.ok) {
+        throw new Error(`Failed to get config: ${response.status}`);
+      }
+      
+      return response.json();
+    }
+  }
+
+  /**
+   * 保存应用配置
+   * Wails: App.SaveConfig(config: Config)
+   * Web: POST /api/config
+   */
+  async saveConfig(config: Config): Promise<string> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.SaveConfig(config);
+      } catch (err) {
+        console.error('Wails SaveConfig error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(config),
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to save config: ${response.status} ${errorText}`);
+      }
+      
+      return response.text();
     }
   }
 }

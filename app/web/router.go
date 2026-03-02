@@ -21,6 +21,10 @@ func NewServer(app *api.App) http.Handler {
 	// 3. Simple Add Subscription (Legacy/CLI usage)
 	mux.HandleFunc("/api/add", enableCors(handler.AddSubscription))
 
+	// 4. Config Management
+	// Web: GET/POST /api/config
+	mux.HandleFunc("/api/config", enableCors(handler.HandleConfig))
+
 	return mux
 }
 

@@ -17,10 +17,12 @@ type BangumiService struct {
 	db *gorm.DB
 }
 
+// NewBangumiService 创建 Bangumi 服务实例
 func NewBangumiService(db *gorm.DB) *BangumiService {
 	return &BangumiService{db: db}
 }
 
+// AddSubscription 添加番剧订阅
 func (s *BangumiService) AddSubscription(rssURL string) error {
 	// 1. 校验 URL
 	if !strings.HasPrefix(rssURL, "https://mikanani.me/RSS/Bangumi") {
@@ -38,7 +40,7 @@ func (s *BangumiService) AddSubscription(rssURL string) error {
 	// 3. 检查数据库中是否存在
 	var existingInfo models.AnimeInfo
 	result := s.db.Where("bangumi_id = ?", bangumiId).First(&existingInfo)
-	
+
 	if result.Error != nil {
 		if errors.Is(result.Error, gorm.ErrRecordNotFound) {
 			// 未找到，获取并解析
@@ -46,7 +48,7 @@ func (s *BangumiService) AddSubscription(rssURL string) error {
 			if err != nil {
 				return fmt.Errorf("获取番剧信息失败: %w", err)
 			}
-			
+
 			// 保存到数据库
 			if err := s.db.Create(info).Error; err != nil {
 				return fmt.Errorf("保存番剧信息失败: %w", err)
@@ -62,7 +64,7 @@ func (s *BangumiService) AddSubscription(rssURL string) error {
 	if err := s.db.Create(&rss).Error; err != nil {
 		// 如果是唯一约束失败，说明已经存在，可以忽略
 		if !strings.Contains(err.Error(), "UNIQUE constraint failed") && !strings.Contains(err.Error(), "Duplicate entry") {
-             return fmt.Errorf("保存 RSS 链接失败: %w", err)
+			return fmt.Errorf("保存 RSS 链接失败: %w", err)
 		}
 	}
 
@@ -94,8 +96,8 @@ func (s *BangumiService) GetAnimeInfos(page, pageSize int) ([]models.AnimeInfo, 
 	return infos, total, nil
 }
 
+// fetchAndParseBangumi 从 Mikan 网站抓取并解析番剧信息
 func (s *BangumiService) fetchAndParseBangumi(bangumiId string) (*models.AnimeInfo, error) {
-	// url := fmt.Sprintf("https://mikanani.me/Home/Bangumi/%s", bangumiId)
 	url := fmt.Sprintf("https://mikanime.tv/Home/Bangumi/%s", bangumiId)
 	resp, err := http.Get(url)
 	if err != nil {

@@ -56,6 +56,13 @@ interface RSS {
 }
 ```
 
+### Config (用户配置)
+```typescript
+interface Config {
+  download_path: string; // 下载路径
+}
+```
+
 ---
 
 ## 2. 接口定义
@@ -101,69 +108,15 @@ interface RSS {
     }
     ```
 
----
+### B. 配置管理 (Configuration)
 
-### B. 剧集管理 (Episodes)
-
-#### 1. 获取剧集列表
-*   **功能**: 获取指定番剧的剧集列表，支持分页或筛选。
-*   **Wails**: `App.GetEpisodes(animeId: number) -> Promise<Episode[]>`
-*   **Web API**: `GET /api/episodes?anime_id=1`
-
-#### 2. 手动下载剧集
-*   **功能**: 将指定剧集加入下载队列。
-*   **Wails**: `App.DownloadEpisode(episodeId: number) -> Promise<boolean>`
-*   **Web API**: `POST /api/episodes/:id/download`
-
-#### 3. 标记为已读/忽略
-*   **功能**: 忽略该集，不再提示更新。
-*   **Wails**: `App.IgnoreEpisode(episodeId: number) -> Promise<void>`
-*   **Web API**: `PUT /api/episodes/:id/ignore`
-
----
-
-### C. 系统/设置 (System)
-
-#### 1. 获取全局设置
-*   **功能**: 获取下载路径、自动更新频率等配置。
+#### 1. 获取配置
+*   **功能**: 获取当前应用配置。
 *   **Wails**: `App.GetConfig() -> Promise<Config>`
 *   **Web API**: `GET /api/config`
 
-#### 2. 保存设置
-*   **功能**: 更新配置。
-*   **Wails**: `App.SaveConfig(config: Config) -> Promise<void>`
+#### 2. 保存配置
+*   **功能**: 保存应用配置。
+*   **Wails**: `App.SaveConfig(config: Config) -> Promise<string>`
 *   **Web API**: `POST /api/config`
-    *   Body: `{ "download_path": "...", "refresh_interval": 60 }`
-
----
-
-## 3. 前端调用示例 (伪代码)
-
-```typescript
-// api.ts (适配层)
-
-const isWails = window.runtime !== undefined; // 简单判断是否在 Wails 环境
-
-export const api = {
-  async getSubscriptions(): Promise<Anime[]> {
-    if (isWails) {
-      return window.go.api.App.GetSubscriptionList();
-    } else {
-      const res = await fetch('/api/subscriptions');
-      return res.json();
-    }
-  },
-
-  async addSubscription(url: string): Promise<Anime> {
-    if (isWails) {
-      return window.go.api.App.AddSubscription(url);
-    } else {
-      const res = await fetch('/api/subscriptions', {
-        method: 'POST',
-        body: JSON.stringify({ url })
-      });
-      return res.json();
-    }
-  }
-}
-```
+    *   Body: `{ "download_path": "D:\\AnimeDownload" }`

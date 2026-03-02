@@ -5,15 +5,15 @@
       <h1 class="text-xl font-bold text-gray-800">随番</h1>
     </div>
     <div class="flex items-center space-x-6">
-      <button class="text-gray-600 hover:text-blue-500 transition-colors duration-200">
+      <router-link to="/" class="text-gray-600 hover:text-blue-500 transition-colors duration-200 flex items-center">
         <i class="fas fa-home mr-1"></i> 首页
-      </button>
+      </router-link>
       <button class="text-gray-600 hover:text-blue-500 transition-colors duration-200">
         <i class="fas fa-history mr-1"></i> 历史记录
       </button>
-      <button class="text-gray-600 hover:text-blue-500 transition-colors duration-200">
+      <router-link to="/settings" class="text-gray-600 hover:text-blue-500 transition-colors duration-200 flex items-center">
         <i class="fas fa-cog mr-1"></i> 设置
-      </button>
+      </router-link>
       <button 
         @click="$emit('open-add-modal')"
         class="!rounded-button whitespace-nowrap bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition-colors duration-200 flex items-center"
