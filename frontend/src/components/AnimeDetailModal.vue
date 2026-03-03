@@ -18,7 +18,7 @@
             <i class="fas fa-arrow-left"></i>
           </button>
         </div>
-        <div class="absolute bottom-4 left-4 bg-black bg-opacity-50 text-white px-4 py-2 rounded-lg">
+        <div class="absolute bottom-4 left-4 bg-white bg-opacity-80 text-black px-4 py-2 rounded-lg">
           <h2 class="text-2xl font-bold">{{ anime.title }}</h2>
         </div>
       </div>
@@ -34,7 +34,7 @@
             <h3 class="text-lg font-semibold text-gray-800">剧集列表</h3>
             <button 
               @click="$emit('download-all', anime)"
-              class="!rounded-button whitespace-nowrap bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600"
+              class="!rounded-button whitespace-nowrap bg-green-500 text-black px-4 py-2 rounded-lg hover:bg-green-600"
             >
               全部下载
             </button>
@@ -63,7 +63,7 @@
                 <button 
                   v-if="episode.status !== 'Downloaded'"
                   @click="$emit('download-episode', episode)"
-                  class="!rounded-button whitespace-nowrap bg-blue-500 text-white px-3 py-1 rounded text-sm hover:bg-blue-600"
+                  class="!rounded-button whitespace-nowrap bg-blue-500 text-black px-3 py-1 rounded text-sm hover:bg-blue-600"
                 >
                   <i class="fas fa-download mr-1"></i> 下载
                 </button>
@@ -75,13 +75,13 @@
         <div class="flex justify-between">
           <button 
             @click="$emit('unsubscribe', anime)"
-            class="!rounded-button whitespace-nowrap bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600"
+            class="!rounded-button whitespace-nowrap bg-red-500 text-black px-4 py-2 rounded-lg hover:bg-red-600"
           >
             取消订阅
           </button>
           <button 
             @click="$emit('refresh', anime)"
-            class="!rounded-button whitespace-nowrap bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600"
+            class="!rounded-button whitespace-nowrap bg-gray-500 text-black px-4 py-2 rounded-lg hover:bg-gray-600"
           >
             刷新
           </button>

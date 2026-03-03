@@ -27,7 +27,7 @@
           <div class="flex items-center justify-end pt-4 border-t border-gray-200">
             <button 
               type="submit" 
-              class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 flex items-center"
+              class="bg-blue-600 text-black px-4 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 flex items-center"
               :disabled="loading"
             >
               <i v-if="loading" class="fas fa-spinner fa-spin mr-2"></i>
