@@ -1,4 +1,4 @@
-import type { AnimeListResponse, RSSDetailsResponse } from '../types/anime';
+import type { AnimeListResponse, RSSDetailsResponse, RSSContent, DownloadInfo } from '../types/anime';
 import type { Config } from '../types/config';
 
 // 扩展 window 对象以包含基于 API.md 描述的 Wails 运行时
@@ -12,11 +12,14 @@ declare global {
           GetAnimeInfo(bangumiId: string): Promise<AnimeInfo>;
           GetConfig(): Promise<Config>;
           SaveConfig(config: Config): Promise<string>;
-          GetBangumiRSSLinks(bangumiId: string): Promise<string[]>;
-          GetBangumiRSSContent(bangumiId: string): Promise<string>;
+          GetBangumiRSSContent(bangumiId: string): Promise<RSSContent>;
           GetRSSDetails(url: string): Promise<RSSDetailsResponse>;
           FetchRSS(url: string): Promise<string>;
-          DownloadEpisode(link: string): Promise<string>;
+          DownloadEpisode(link: string, rssLink: string): Promise<string>;
+          GetDownloads(): Promise<DownloadInfo[]>;
+          PauseDownload(infoHash: string): Promise<string>;
+          ResumeDownload(infoHash: string): Promise<string>;
+          DeleteDownload(infoHash: string): Promise<string>;
         };
       };
     };
@@ -151,7 +154,7 @@ export class ApiClient {
    * Wails: App.GetBangumiRSSContent(bangumiId: string)
    * Web: GET /api/bangumi/rss/content?bangumiId=123
    */
-  async getBangumiRSSContent(bangumiId: string): Promise<string> {
+  async getBangumiRSSContent(bangumiId: string): Promise<RSSContent> {
     if (this.isWails) {
       try {
         return await window.go!.api!.App!.GetBangumiRSSContent(bangumiId);
@@ -164,7 +167,7 @@ export class ApiClient {
       if (!response.ok) {
         throw new Error(`Failed to fetch RSS content: ${response.status}`);
       }
-      return response.text();
+      return response.json();
     }
   }
 
@@ -267,13 +270,13 @@ export class ApiClient {
 
   /**
    * 下载剧集
-   * Wails: App.DownloadEpisode(link: string)
+   * Wails: App.DownloadEpisode(link: string, rssLink: string)
    * Web: POST /api/download
    */
-  async downloadEpisode(link: string): Promise<string> {
+  async downloadEpisode(link: string, rssLink: string): Promise<string> {
     if (this.isWails) {
       try {
-        return await window.go!.api!.App!.DownloadEpisode(link);
+        return await window.go!.api!.App!.DownloadEpisode(link, rssLink);
       } catch (err) {
         console.error('Wails DownloadEpisode error:', err);
         throw err;
@@ -282,7 +285,7 @@ export class ApiClient {
       const response = await fetch(`${this.baseUrl}/download`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ link }),
+        body: JSON.stringify({ link, rssLink }),
       });
       
       if (!response.ok) {
@@ -292,6 +295,74 @@ export class ApiClient {
       
       return response.text();
     }
+  }
+
+  /**
+   * 获取下载列表
+   * Wails: App.GetDownloads()
+   * Web: GET /api/downloads
+   */
+  async getDownloads(): Promise<DownloadInfo[]> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.GetDownloads();
+      } catch (err) {
+        console.error('Wails GetDownloads error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/downloads`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch downloads: ${response.status}`);
+      }
+      return response.json();
+    }
+  }
+
+  /**
+   * 控制下载任务
+   */
+  private async controlDownload(infoHash: string, action: 'pause' | 'resume' | 'delete'): Promise<string> {
+    if (this.isWails) {
+      try {
+        if (action === 'pause') {
+          return await window.go!.api!.App!.PauseDownload(infoHash);
+        } else if (action === 'resume') {
+          return await window.go!.api!.App!.ResumeDownload(infoHash);
+        } else if (action === 'delete') {
+          return await window.go!.api!.App!.DeleteDownload(infoHash);
+        }
+        return 'Invalid action';
+      } catch (err) {
+        console.error(`Wails ${action} download error:`, err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/download/control`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ infoHash, action }),
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to ${action} download: ${response.status} ${errorText}`);
+      }
+      
+      return response.text();
+    }
+  }
+
+  async pauseDownload(infoHash: string): Promise<string> {
+    return this.controlDownload(infoHash, 'pause');
+  }
+
+  async resumeDownload(infoHash: string): Promise<string> {
+    return this.controlDownload(infoHash, 'resume');
+  }
+
+  async deleteDownload(infoHash: string): Promise<string> {
+    return this.controlDownload(infoHash, 'delete');
   }
 }
 

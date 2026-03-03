@@ -20,3 +20,9 @@ type AnimeInfo struct {
 	ProjectLink     string `json:"project_link"`     // Bangumi番组计划链接
 	PosterURL       string `json:"poster_url"`       // 海报链接
 }
+
+// RSSContent 包含 RSS 链接和内容
+type RSSContent struct {
+	RSSLink string `json:"rssLink"`
+	Content string `json:"content"`
+}

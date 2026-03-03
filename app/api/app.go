@@ -56,11 +56,12 @@ func (a *App) Startup(ctx context.Context) {
 		return
 	}
 	a.bangumiService = core.NewBangumiService(db)
+	a.downloadManager.Init(db)
 }
 
 // DownloadEpisode 开始下载
-func (a *App) DownloadEpisode(link string) string {
-	err := a.downloadManager.AddDownload(link)
+func (a *App) DownloadEpisode(link string, rssLink string) string {
+	err := a.downloadManager.AddDownload(link, rssLink)
 	if err != nil {
 		return "Error: " + err.Error()
 	}
@@ -104,22 +105,31 @@ func (a *App) GetAnimeInfo(bangumiId string) (*models.AnimeInfo, error) {
 	return a.bangumiService.GetAnimeInfo(bangumiId)
 }
 
-// GetBangumiRSSContent 获取指定 bangumiId 的 RSS 内容（XML字符串）
+// GetBangumiRSSContent 获取指定 bangumiId 的 RSS 内容（XML字符串）和 RSS 链接
 // 优先使用第一个 RSS 链接
-func (a *App) GetBangumiRSSContent(bangumiId string) (string, error) {
+func (a *App) GetBangumiRSSContent(bangumiId string) (*models.RSSContent, error) {
 	if a.bangumiService == nil {
-		return "", fmt.Errorf("服务未初始化")
+		return nil, fmt.Errorf("服务未初始化")
 	}
 	links, err := a.bangumiService.GetRSSLinks(bangumiId)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if len(links) == 0 {
-		return "", fmt.Errorf("未找到该番剧的 RSS 订阅链接")
+		return nil, fmt.Errorf("未找到该番剧的 RSS 订阅链接")
 	}
 
 	// 默认使用第一个链接
-	return a.FetchRSS(links[0])
+	rssLink := links[0]
+	content, err := a.FetchRSS(rssLink)
+	if err != nil {
+		return nil, err
+	}
+
+	return &models.RSSContent{
+		RSSLink: rssLink,
+		Content: content,
+	}, nil
 }
 
 // FetchRSS 直接获取 RSS 内容（字符串），用于前端解析
@@ -149,6 +159,15 @@ func (a *App) PauseDownload(infoHash string) string {
 // ResumeDownload 继续下载
 func (a *App) ResumeDownload(infoHash string) string {
 	err := a.downloadManager.Resume(infoHash)
+	if err != nil {
+		return "Error: " + err.Error()
+	}
+	return "Success"
+}
+
+// DeleteDownload 删除下载任务
+func (a *App) DeleteDownload(infoHash string) string {
+	err := a.downloadManager.Delete(infoHash)
 	if err != nil {
 		return "Error: " + err.Error()
 	}

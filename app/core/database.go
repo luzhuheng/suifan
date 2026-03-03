@@ -18,6 +18,7 @@ func InitDB(path string) (*gorm.DB, error) {
 		&models.Episode{},
 		&models.AnimeInfo{},
 		&models.RSS{},
+		&models.DownloadTask{},
 	)
 	return db, err
 }

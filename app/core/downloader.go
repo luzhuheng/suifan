@@ -1,6 +1,7 @@
 package core
 
 import (
+	"anime-rss-downloader/app/models"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,18 +12,22 @@ import (
 
 	"github.com/anacrolix/torrent"
 	"golang.org/x/time/rate"
+	"gorm.io/gorm"
 )
 
 // DownloadInfo 用于前端展示
 type DownloadInfo struct {
-	InfoHash   string  `json:"infoHash"`
-	Name       string  `json:"name"`
-	Progress   float64 `json:"progress"`   // 0-100
-	Speed      int64   `json:"speed"`      // bytes/s
-	TotalSize  int64   `json:"totalSize"`  // bytes
-	Downloaded int64   `json:"downloaded"` // bytes
-	State      string  `json:"state"`      // metadata, downloading, paused, completed, seeding
-	Peers      int     `json:"peers"`
+	InfoHash   string    `json:"infoHash"`
+	Name       string    `json:"name"`
+	Progress   float64   `json:"progress"`   // 0-100
+	Speed      int64     `json:"speed"`      // bytes/s
+	TotalSize  int64     `json:"totalSize"`  // bytes
+	Downloaded int64     `json:"downloaded"` // bytes
+	State      string    `json:"state"`      // metadata, downloading, paused, completed, seeding
+	Peers      int       `json:"peers"`
+	RSSLink    string    `json:"rssLink"`
+	UploadSize int64     `json:"uploadSize"`
+	CreatedAt  time.Time `json:"createdAt"`
 }
 
 type downloadTask struct {
@@ -30,6 +35,7 @@ type downloadTask struct {
 	lastBytes int64
 	speed     int64
 	isPaused  bool
+	metadata  models.DownloadTask // Cache DB model
 }
 
 type DownloadManager struct {
@@ -38,6 +44,8 @@ type DownloadManager struct {
 	tasks   map[string]*downloadTask
 	mu      sync.RWMutex
 	close   chan struct{}
+	db      *gorm.DB
+	dataDir string
 }
 
 func NewDownloadManager(dataDir string) *DownloadManager {
@@ -65,6 +73,7 @@ func NewDownloadManager(dataDir string) *DownloadManager {
 		limiter: l,
 		tasks:   make(map[string]*downloadTask),
 		close:   make(chan struct{}),
+		dataDir: dataDir,
 	}
 
 	// 启动监控协程
@@ -128,6 +137,10 @@ func (dm *DownloadManager) monitor() {
 	ticker := time.NewTicker(1 * time.Second)
 	defer ticker.Stop()
 
+	// DB update ticker (every 5 seconds)
+	dbTicker := time.NewTicker(5 * time.Second)
+	defer dbTicker.Stop()
+
 	for {
 		select {
 		case <-dm.close:
@@ -150,16 +163,50 @@ func (dm *DownloadManager) monitor() {
 				task.lastBytes = currentBytes
 			}
 			dm.mu.Unlock()
+
+		case <-dbTicker.C:
+			if dm.db == nil {
+				continue
+			}
+			// Update DB
+			dm.mu.RLock()
+			for infoHash, task := range dm.tasks {
+				t := task.t
+				completed := t.BytesCompleted()
+				total := t.Length()
+				progress := 0.0
+				if total > 0 {
+					progress = 100.0 * float64(completed) / float64(total)
+				}
+
+				state := "downloading"
+				if t.Info() == nil {
+					state = "metadata"
+				} else if completed == total && total > 0 {
+					state = "completed"
+				} else if task.isPaused {
+					state = "paused"
+				}
+
+				// Update DB
+				dm.db.Model(&models.DownloadTask{}).Where("info_hash = ?", infoHash).Updates(map[string]interface{}{
+					"status":      state,
+					"progress":    progress,
+					"downloaded":  completed,
+					"total_size":  total,
+					"speed":       task.speed,
+					"name":        t.Name(),
+					"upload_size": 0, // Not implementing upload yet as NoUpload is true
+				})
+			}
+			dm.mu.RUnlock()
 		}
 	}
 }
 
-func (dm *DownloadManager) AddDownload(magnetLink string) error {
+func (dm *DownloadManager) AddDownload(magnetLink string, rssLink string) error {
 	// 如果不是 magnet 链接，尝试从 .torrent 文件路径添加
 	// 这里简化处理，假设传入的是 magnet 链接或 .torrent URL
-	// 如果是 .torrent URL，实际上 anacrolix/torrent 库的 AddMagnet 不支持 HTTP URL
-	// 需要先下载 .torrent 文件，或者直接使用 AddTorrentFromFile
-	// 但考虑到目前接口定义，我们假设 magnetLink 可能是 magnet:?xt... 或者是 .torrent 的 HTTP URL
 
 	var t *torrent.Torrent
 	var err error
@@ -213,6 +260,35 @@ func (dm *DownloadManager) AddDownload(magnetLink string) error {
 	infoHash := t.InfoHash().HexString()
 	fmt.Printf("[Downloader] Added torrent with InfoHash: %s\n", infoHash)
 
+	var taskMetadata models.DownloadTask
+
+	// Save to DB if initialized
+	if dm.db != nil {
+		var task models.DownloadTask
+		result := dm.db.Where("info_hash = ?", infoHash).First(&task)
+		if result.Error == gorm.ErrRecordNotFound {
+			task = models.DownloadTask{
+				InfoHash:   infoHash,
+				MagnetLink: magnetLink,
+				Status:     "metadata",
+				SavePath:   dm.dataDir,
+				Name:       infoHash, // Default name
+				RSSLink:    rssLink,
+			}
+			dm.db.Create(&task)
+			fmt.Printf("[Downloader] Created new task in DB for InfoHash: %s\n", infoHash)
+		} else {
+			fmt.Printf("[Downloader] Task already exists in DB for InfoHash: %s\n", infoHash)
+		}
+		taskMetadata = task
+	} else {
+		taskMetadata = models.DownloadTask{
+			InfoHash:   infoHash,
+			MagnetLink: magnetLink,
+			RSSLink:    rssLink,
+		}
+	}
+
 	// 自动添加 Trackers
 	go func() {
 		trackers := getBestTrackers()
@@ -233,7 +309,8 @@ func (dm *DownloadManager) AddDownload(magnetLink string) error {
 	dm.mu.Lock()
 	if _, exists := dm.tasks[infoHash]; !exists {
 		dm.tasks[infoHash] = &downloadTask{
-			t: t,
+			t:        t,
+			metadata: taskMetadata,
 		}
 		fmt.Printf("[Downloader] Task created for InfoHash: %s\n", infoHash)
 	} else {
@@ -254,10 +331,36 @@ func (dm *DownloadManager) AddDownload(magnetLink string) error {
 
 // GetDownloads 获取所有下载任务的列表
 func (dm *DownloadManager) GetDownloads() []DownloadInfo {
+	// 1. 从数据库获取所有任务
+	var dbTasks []models.DownloadTask
+	if dm.db != nil {
+		dm.db.Find(&dbTasks)
+	}
+
 	dm.mu.RLock()
 	defer dm.mu.RUnlock()
 
-	var list []DownloadInfo
+	// 使用 map 合并结果，InfoHash 为 key
+	downloadsMap := make(map[string]DownloadInfo)
+
+	// 2. 先添加数据库中的任务
+	for _, task := range dbTasks {
+		downloadsMap[task.InfoHash] = DownloadInfo{
+			InfoHash:   task.InfoHash,
+			Name:       task.Name,
+			Progress:   task.Progress,
+			Speed:      task.Speed,
+			TotalSize:  task.TotalSize,
+			Downloaded: task.Downloaded,
+			State:      task.Status,
+			Peers:      0, // 离线任务没有 peers
+			RSSLink:    task.RSSLink,
+			UploadSize: task.UploadSize,
+			CreatedAt:  task.CreatedAt,
+		}
+	}
+
+	// 3. 用内存中的活跃任务覆盖/添加
 	for infoHash, task := range dm.tasks {
 		t := task.t
 		stats := t.Stats()
@@ -273,10 +376,10 @@ func (dm *DownloadManager) GetDownloads() []DownloadInfo {
 		state := "downloading"
 		if t.Info() == nil {
 			state = "metadata"
-		} else if task.isPaused {
-			state = "paused"
 		} else if completed == total && total > 0 {
 			state = "completed"
+		} else if task.isPaused {
+			state = "paused"
 		}
 
 		name := t.Name()
@@ -284,7 +387,7 @@ func (dm *DownloadManager) GetDownloads() []DownloadInfo {
 			name = infoHash
 		}
 
-		list = append(list, DownloadInfo{
+		downloadsMap[infoHash] = DownloadInfo{
 			InfoHash:   infoHash,
 			Name:       name,
 			Progress:   progress,
@@ -293,9 +396,46 @@ func (dm *DownloadManager) GetDownloads() []DownloadInfo {
 			Downloaded: completed,
 			State:      state,
 			Peers:      stats.ActivePeers,
-		})
+			RSSLink:    task.metadata.RSSLink,
+			UploadSize: stats.ConnStats.BytesWrittenData.Int64(),
+			CreatedAt:  task.metadata.CreatedAt,
+		}
 	}
+
+	// 4. 转换为切片
+	list := make([]DownloadInfo, 0, len(downloadsMap))
+	for _, info := range downloadsMap {
+		list = append(list, info)
+	}
+
 	return list
+}
+
+// Delete 删除下载任务
+func (dm *DownloadManager) Delete(infoHash string) error {
+	dm.mu.Lock()
+	defer dm.mu.Unlock()
+
+	task, exists := dm.tasks[infoHash]
+	if !exists {
+		return fmt.Errorf("任务未找到")
+	}
+
+	// 从 Torrent 客户端移除
+	task.t.Drop()
+
+	// 从内存映射中移除
+	delete(dm.tasks, infoHash)
+
+	// 从数据库中移除
+	if dm.db != nil {
+		if err := dm.db.Where("info_hash = ?", infoHash).Delete(&models.DownloadTask{}).Error; err != nil {
+			return fmt.Errorf("从数据库删除任务失败: %v", err)
+		}
+	}
+
+	fmt.Printf("[Downloader] Deleted task: %s\n", infoHash)
+	return nil
 }
 
 // Pause 暂停下载
@@ -311,6 +451,10 @@ func (dm *DownloadManager) Pause(infoHash string) error {
 	if !task.isPaused {
 		task.t.SetMaxEstablishedConns(0)
 		task.isPaused = true
+		// Update DB
+		if dm.db != nil {
+			dm.db.Model(&models.DownloadTask{}).Where("info_hash = ?", infoHash).Update("status", "paused")
+		}
 	}
 	return nil
 }
@@ -331,6 +475,10 @@ func (dm *DownloadManager) Resume(infoHash string) error {
 			task.t.DownloadAll()
 		}
 		task.isPaused = false
+		// Update DB
+		if dm.db != nil {
+			dm.db.Model(&models.DownloadTask{}).Where("info_hash = ?", infoHash).Update("status", "downloading")
+		}
 	}
 	return nil
 }
@@ -352,5 +500,85 @@ func (dm *DownloadManager) Close() {
 	close(dm.close)
 	if dm.client != nil {
 		dm.client.Close()
+	}
+}
+
+// Init initializes the DownloadManager with a database connection and resumes tasks.
+func (dm *DownloadManager) Init(db *gorm.DB) {
+	dm.db = db
+	var tasks []models.DownloadTask
+	if err := dm.db.Find(&tasks).Error; err != nil {
+		fmt.Printf("[Downloader] Failed to load tasks from DB: %v\n", err)
+		return
+	}
+
+	fmt.Printf("[Downloader] Loaded %d tasks from DB\n", len(tasks))
+	for _, task := range tasks {
+		if task.Status == "completed" {
+			// 如果是已完成任务，可能不需要恢复下载，但可能需要做种（这里暂时只考虑下载）
+			// 如果要恢复显示，需要添加到 tasks map
+			// 但这里我们只恢复未完成的
+			continue
+		}
+		if task.MagnetLink != "" {
+			go dm.resumeTaskFromDB(&task)
+		}
+	}
+}
+
+func (dm *DownloadManager) resumeTaskFromDB(task *models.DownloadTask) {
+	fmt.Printf("[Downloader] Resuming task: %s\n", task.Name)
+
+	// Re-add the magnet link
+	var t *torrent.Torrent
+	var err error
+
+	if strings.HasPrefix(task.MagnetLink, "magnet:") {
+		t, err = dm.client.AddMagnet(task.MagnetLink)
+	} else {
+		// If the link is not a magnet link (e.g. HTTP URL), construct one from InfoHash
+		// This allows resuming tasks added via .torrent URLs
+		magnetLink := fmt.Sprintf("magnet:?xt=urn:btih:%s", task.InfoHash)
+		t, err = dm.client.AddMagnet(magnetLink)
+	}
+
+	if err != nil {
+		fmt.Printf("[Downloader] Failed to resume task %s: %v\n", task.Name, err)
+		task.Status = "error"
+		dm.db.Save(task)
+		return
+	}
+
+	infoHash := t.InfoHash().HexString()
+
+	// Add trackers
+	go func() {
+		trackers := getBestTrackers()
+		if len(trackers) > 0 {
+			var trackerList [][]string
+			for _, tr := range trackers {
+				if tr != "" {
+					trackerList = append(trackerList, []string{tr})
+				}
+			}
+			t.AddTrackers(trackerList)
+		}
+	}()
+
+	dm.mu.Lock()
+	dm.tasks[infoHash] = &downloadTask{
+		t:         t,
+		lastBytes: task.Downloaded,
+		metadata:  *task,
+	}
+	dm.mu.Unlock()
+
+	if task.Status == "paused" {
+		t.SetMaxEstablishedConns(0)
+	} else {
+		go func() {
+			<-t.GotInfo()
+			t.DownloadAll()
+		}()
 	}
 }

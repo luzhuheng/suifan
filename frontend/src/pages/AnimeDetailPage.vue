@@ -160,6 +160,7 @@ const bangumiId = route.params.id as string;
 
 const anime = ref<Anime | null>(null);
 const episodes = ref<Episode[]>([]);
+const rssLink = ref<string>('');
 const loading = ref(true);
 const fetchingEpisodes = ref(false);
 
@@ -188,7 +189,9 @@ const fetchAnimeInfo = async () => {
 const fetchEpisodes = async () => {
   fetchingEpisodes.value = true;
   try {
-    const xmlText = await apiClient.getBangumiRSSContent(bangumiId);
+    const result = await apiClient.getBangumiRSSContent(bangumiId);
+    rssLink.value = result.rssLink;
+    const xmlText = result.content;
     const parser = new DOMParser();
     const xmlDoc = parser.parseFromString(xmlText, "text/xml");
     const items = xmlDoc.querySelectorAll("item");
@@ -261,9 +264,15 @@ const downloadEpisode = async (episode: Episode) => {
     return;
   }
 
+  if (!rssLink.value) {
+    console.error('No RSS link available');
+    alert('无法获取 RSS 订阅链接，无法下载');
+    return;
+  }
+
   try {
     episode.status = 'Downloading';
-    await apiClient.downloadEpisode(episode.link);
+    await apiClient.downloadEpisode(episode.link, rssLink.value);
     console.log('Download started for:', episode.title);
   } catch (error) {
     console.error('Failed to start download:', error);

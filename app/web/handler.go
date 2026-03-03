@@ -121,16 +121,18 @@ func (h *Handler) GetBangumiRSSContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	content, err := h.app.GetBangumiRSSContent(bangumiId)
+	result, err := h.app.GetBangumiRSSContent(bangumiId)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to get rss content: %v", err), http.StatusInternalServerError)
 		return
 	}
 
-	w.Header().Set("Content-Type", "text/xml; charset=utf-8")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	// 允许跨域
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Write([]byte(content))
+	if err := json.NewEncoder(w).Encode(result); err != nil {
+		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
+	}
 }
 
 // HandleConfig 处理配置的获取和保存
@@ -170,14 +172,15 @@ func (h *Handler) DownloadEpisode(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var payload struct {
-		Link string `json:"link"`
+		Link    string `json:"link"`
+		RSSLink string `json:"rssLink"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
 
-	result := h.app.DownloadEpisode(payload.Link)
+	result := h.app.DownloadEpisode(payload.Link, payload.RSSLink)
 	w.Write([]byte(result))
 }
 
@@ -211,6 +214,8 @@ func (h *Handler) ControlDownload(w http.ResponseWriter, r *http.Request) {
 		result = h.app.PauseDownload(payload.InfoHash)
 	} else if payload.Action == "resume" {
 		result = h.app.ResumeDownload(payload.InfoHash)
+	} else if payload.Action == "delete" {
+		result = h.app.DeleteDownload(payload.InfoHash)
 	} else {
 		http.Error(w, "Invalid action", http.StatusBadRequest)
 		return

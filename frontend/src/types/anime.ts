@@ -57,3 +57,22 @@ export interface RSSDetailsResponse {
   anime: BackendAnime;
   episodes: BackendEpisode[];
 }
+
+export interface RSSContent {
+  rssLink: string;
+  content: string;
+}
+
+export interface DownloadInfo {
+  infoHash: string;
+  name: string;
+  progress: number;
+  speed: number;
+  totalSize: number;
+  downloaded: number;
+  state: string; // "metadata", "downloading", "paused", "completed", "seeding"
+  peers: number;
+  rssLink: string;
+  uploadSize: number;
+  createdAt: string;
+}

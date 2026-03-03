@@ -141,9 +141,9 @@ interface Config {
 
 #### 1. 开始下载
 *   **功能**: 添加磁力链接到下载队列。
-*   **Wails**: `App.DownloadEpisode(link: string) -> Promise<string>`
+*   **Wails**: `App.DownloadEpisode(link: string, rssLink: string) -> Promise<string>`
 *   **Web API**: `POST /api/download`
-    *   Body: `{ "link": "magnet:?xt=urn:btih:..." }`
+    *   Body: `{ "link": "magnet:?xt=urn:btih:...", "rssLink": "https://mikanani.me/..." }`
 
 #### 2. 获取下载列表
 *   **功能**: 获取所有下载任务的状态。
@@ -160,16 +160,18 @@ interface Config {
         "totalSize": 104857600,
         "downloaded": 52428800,
         "state": "downloading",
-        "peers": 10
+        "peers": 10,
+        "rssLink": "https://...",
+        "uploadSize": 0
       }
     ]
     ```
 
 #### 3. 控制下载
-*   **功能**: 暂停或继续下载任务。
-*   **Wails**: `App.PauseDownload(infoHash: string)`, `App.ResumeDownload(infoHash: string)`
+*   **功能**: 暂停、继续或删除下载任务。
+*   **Wails**: `App.PauseDownload(infoHash: string)`, `App.ResumeDownload(infoHash: string)`, `App.DeleteDownload(infoHash: string)`
 *   **Web API**: `POST /api/download/control`
-    *   Body: `{ "infoHash": "...", "action": "pause" | "resume" }`
+    *   Body: `{ "infoHash": "...", "action": "pause" | "resume" | "delete" }`
 
 #### 4. 设置限速
 *   **功能**: 设置全局下载速度限制。
