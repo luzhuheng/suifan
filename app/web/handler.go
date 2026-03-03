@@ -192,6 +192,27 @@ func (h *Handler) GetDownloads(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(list)
 }
 
+// GetDownloadStatus 获取下载状态
+// POST /api/download/status
+func (h *Handler) GetDownloadStatus(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var payload struct {
+		MagnetLinks []string `json:"magnetLinks"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	statusMap := h.app.GetDownloadStatus(payload.MagnetLinks)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(statusMap)
+}
+
 // ControlDownload 控制下载（暂停/继续）
 // POST /api/download/control
 func (h *Handler) ControlDownload(w http.ResponseWriter, r *http.Request) {

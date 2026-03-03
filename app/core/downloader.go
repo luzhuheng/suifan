@@ -329,6 +329,31 @@ func (dm *DownloadManager) AddDownload(magnetLink string, rssLink string) error 
 	return nil
 }
 
+// GetTasksStatus 批量获取任务状态
+func (dm *DownloadManager) GetTasksStatus(magnetLinks []string) map[string]string {
+	statusMap := make(map[string]string)
+
+	// 初始化为 "not_downloaded" (或者空字符串，由前端处理默认值)
+	for _, link := range magnetLinks {
+		statusMap[link] = "not_downloaded"
+	}
+
+	if dm.db == nil {
+		return statusMap
+	}
+
+	var tasks []models.DownloadTask
+	// 查询数据库中存在的任务
+	// 注意：这里假设 magnet_link 字段完全匹配
+	dm.db.Where("magnet_link IN ?", magnetLinks).Find(&tasks)
+
+	for _, task := range tasks {
+		statusMap[task.MagnetLink] = task.Status
+	}
+
+	return statusMap
+}
+
 // GetDownloads 获取所有下载任务的列表
 func (dm *DownloadManager) GetDownloads() []DownloadInfo {
 	// 1. 从数据库获取所有任务

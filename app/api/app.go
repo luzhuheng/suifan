@@ -142,6 +142,11 @@ func (a *App) FetchRSS(uri string) (string, error) {
 	return resp, nil
 }
 
+// GetDownloadStatus 批量获取下载状态
+func (a *App) GetDownloadStatus(magnetLinks []string) map[string]string {
+	return a.downloadManager.GetTasksStatus(magnetLinks)
+}
+
 // GetDownloads 获取下载列表
 func (a *App) GetDownloads() []core.DownloadInfo {
 	return a.downloadManager.GetDownloads()

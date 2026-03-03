@@ -34,6 +34,9 @@ func NewServer(app *api.App) http.Handler {
 	// Web: POST /api/download
 	mux.HandleFunc("/api/download", enableCors(handler.DownloadEpisode))
 
+	// Web: POST /api/download/status
+	mux.HandleFunc("/api/download/status", enableCors(handler.GetDownloadStatus))
+
 	// Web: GET /api/downloads
 	mux.HandleFunc("/api/downloads", enableCors(handler.GetDownloads))
 

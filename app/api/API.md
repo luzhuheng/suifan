@@ -167,6 +167,13 @@ interface Config {
     ]
     ```
 
+#### 2.1 批量获取下载状态
+*   **功能**: 传入 Magnet 链接列表，获取对应的下载状态。
+*   **Wails**: `App.GetDownloadStatus(magnetLinks: string[]) -> Promise<Record<string, string>>`
+*   **Web API**: `POST /api/download/status`
+    *   Body: `{ "magnetLinks": ["magnet:?xt=...", "http://..."] }`
+    *   Response: `{ "magnet:?xt=...": "downloading", "http://...": "not_downloaded" }`
+
 #### 3. 控制下载
 *   **功能**: 暂停、继续或删除下载任务。
 *   **Wails**: `App.PauseDownload(infoHash: string)`, `App.ResumeDownload(infoHash: string)`, `App.DeleteDownload(infoHash: string)`

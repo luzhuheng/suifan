@@ -237,6 +237,43 @@ const fetchEpisodes = async () => {
       });
     });
     
+    // 获取真实下载状态
+    try {
+      const links = newEpisodes.map(e => e.link).filter(l => l);
+      if (links.length > 0) {
+        const statusMap = await apiClient.getDownloadStatus(links);
+        
+        newEpisodes.forEach(ep => {
+          const backendStatus = statusMap[ep.link];
+          if (backendStatus) {
+            switch (backendStatus) {
+              case 'completed':
+              case 'seeding':
+                ep.status = 'Downloaded';
+                break;
+              case 'downloading':
+              case 'metadata':
+                ep.status = 'Downloading';
+                break;
+              case 'paused':
+                ep.status = 'Paused';
+                break;
+              case 'error':
+                ep.status = 'Error';
+                break;
+              default:
+                // 如果是 "not_downloaded" 或其他状态，保持默认
+                if (backendStatus !== 'not_downloaded') {
+                  ep.status = 'Downloading'; // 假设非空即存在
+                }
+            }
+          }
+        });
+      }
+    } catch (err) {
+      console.error('Failed to sync download status:', err);
+    }
+    
     episodes.value = newEpisodes;
   } catch (error) {
     console.error('Failed to fetch episodes:', error);
@@ -293,6 +330,8 @@ const getEpisodeStatusClass = (status: string) => {
   switch (status) {
     case 'Downloaded': return 'bg-green-100 text-green-800';
     case 'Downloading': return 'bg-yellow-100 text-yellow-800';
+    case 'Paused': return 'bg-orange-100 text-orange-800';
+    case 'Error': return 'bg-red-100 text-red-800';
     case 'Not Downloaded': return 'bg-gray-100 text-gray-800';
     default: return 'bg-gray-100 text-gray-800';
   }
@@ -302,6 +341,8 @@ const getEpisodeStatusText = (status: string) => {
   switch (status) {
     case 'Downloaded': return '已下载';
     case 'Downloading': return '下载中';
+    case 'Paused': return '暂停';
+    case 'Error': return '错误';
     case 'Not Downloaded': return '未下载';
     default: return status;
   }

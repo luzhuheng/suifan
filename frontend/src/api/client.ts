@@ -16,6 +16,7 @@ declare global {
           GetRSSDetails(url: string): Promise<RSSDetailsResponse>;
           FetchRSS(url: string): Promise<string>;
           DownloadEpisode(link: string, rssLink: string): Promise<string>;
+          GetDownloadStatus(magnetLinks: string[]): Promise<Record<string, string>>;
           GetDownloads(): Promise<DownloadInfo[]>;
           PauseDownload(infoHash: string): Promise<string>;
           ResumeDownload(infoHash: string): Promise<string>;
@@ -294,6 +295,34 @@ export class ApiClient {
       }
       
       return response.text();
+    }
+  }
+
+  /**
+   * 批量获取下载状态
+   * Wails: App.GetDownloadStatus(magnetLinks: string[])
+   * Web: POST /api/download/status
+   */
+  async getDownloadStatus(magnetLinks: string[]): Promise<Record<string, string>> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.GetDownloadStatus(magnetLinks);
+      } catch (err) {
+        console.error('Wails GetDownloadStatus error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/download/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ magnetLinks }),
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Failed to get download status: ${response.status}`);
+      }
+      
+      return response.json();
     }
   }
 

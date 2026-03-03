@@ -4,7 +4,7 @@ export interface Episode {
   link: string;
   releaseDate: string;
   size?: string;
-  status: 'Not Downloaded' | 'Downloading' | 'Downloaded';
+  status: 'Not Downloaded' | 'Downloading' | 'Downloaded' | 'Paused' | 'Error';
 }
 
 export interface Anime {
