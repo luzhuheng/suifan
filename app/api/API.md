@@ -98,7 +98,7 @@ interface Config {
 
 #### 6. 获取 Bangumi 订阅列表
 *   **功能**: 分页查询已订阅的 Bangumi 番剧信息。
-*   **Wails**: `App.GetAnimeList(page: int, pageSize: int) -> Promise<AnimeListResponse>`
+*   **Wails**: `App.GetAnimeList(page: number, pageSize: number) -> Promise<AnimeListResponse>`
 *   **Web API**: `GET /api/bangumi/list?page=1&pageSize=10`
 *   **Response**:
     ```json
@@ -107,6 +107,22 @@ interface Config {
       "items": [ ...AnimeInfo objects... ]
     }
     ```
+
+#### 6.1 获取 Bangumi 详情
+*   **功能**: 获取指定 Bangumi ID 的番剧元数据。
+*   **Wails**: `App.GetAnimeInfo(bangumiId: string) -> Promise<AnimeInfo>`
+*   **Web API**: `GET /api/bangumi/info?bangumiId=123`
+*   **Response**: `AnimeInfo` object
+
+#### 7. 获取 Bangumi RSS 链接
+*   **功能**: 获取指定 Bangumi ID 下的所有 RSS 链接。
+*   **Wails**: `App.GetBangumiRSSLinks(bangumiId: string) -> Promise<string[]>`
+*   **Web API**: `GET /api/bangumi/rss?bangumiId=123`
+
+#### 8. 获取 RSS 详情
+*   **功能**: 获取指定 RSS URL 的详情（番剧信息和剧集列表）。
+*   **Wails**: `App.GetRSSDetails(url: string) -> Promise<RSSDetailsResponse>`
+*   **Web API**: `GET /api/rss/details?url=https://example.com/rss.xml`
 
 ### B. 配置管理 (Configuration)
 

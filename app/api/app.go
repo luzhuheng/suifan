@@ -87,6 +87,42 @@ func (a *App) GetAnimeList(page, pageSize int) (*AnimeListResponse, error) {
 	}, nil
 }
 
+// GetAnimeInfo 获取单个番剧信息
+func (a *App) GetAnimeInfo(bangumiId string) (*models.AnimeInfo, error) {
+	if a.bangumiService == nil {
+		return nil, fmt.Errorf("服务未初始化")
+	}
+	return a.bangumiService.GetAnimeInfo(bangumiId)
+}
+
+// GetBangumiRSSContent 获取指定 bangumiId 的 RSS 内容（XML字符串）
+// 优先使用第一个 RSS 链接
+func (a *App) GetBangumiRSSContent(bangumiId string) (string, error) {
+	if a.bangumiService == nil {
+		return "", fmt.Errorf("服务未初始化")
+	}
+	links, err := a.bangumiService.GetRSSLinks(bangumiId)
+	if err != nil {
+		return "", err
+	}
+	if len(links) == 0 {
+		return "", fmt.Errorf("未找到该番剧的 RSS 订阅链接")
+	}
+
+	// 默认使用第一个链接
+	return a.FetchRSS(links[0])
+}
+
+// FetchRSS 直接获取 RSS 内容（字符串），用于前端解析
+func (a *App) FetchRSS(uri string) (string, error) {
+	url := "https://mikanime.tv/RSS" + uri
+	resp, err := a.rssService.FetchRaw(url)
+	if err != nil {
+		return "", err
+	}
+	return resp, nil
+}
+
 // GetConfig 返回当前配置
 func (a *App) GetConfig() *models.Config {
 	return a.configService.GetConfig()

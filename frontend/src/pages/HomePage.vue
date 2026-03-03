@@ -24,29 +24,20 @@
     />
 
     <!-- 动漫详情视图 -->
-    <AnimeDetailModal 
-      v-if="selectedAnime"
-      :anime="selectedAnime"
-      @close="selectedAnime = null"
-      @download-all="downloadAll"
-      @download-episode="downloadEpisode"
-      @unsubscribe="unsubscribe"
-      @refresh="refreshAnime"
-    />
   </div>
 </template>
 
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 import NavBar from '../components/NavBar.vue';
 import AnimeCard from '../components/AnimeCard.vue';
 import AddSubscriptionModal from '../components/AddSubscriptionModal.vue';
-import AnimeDetailModal from '../components/AnimeDetailModal.vue';
 import type { Anime } from '../types/anime';
 import { apiClient } from '../api/client';
 
+const router = useRouter();
 const showAddModal = ref(false);
-const selectedAnime = ref<Anime | null>(null);
 const animeList = ref<Anime[]>([]);
 
 const addSubscription = async (payload: { rssUrl: string; animeTitle: string }) => {
@@ -78,23 +69,7 @@ const fetchAnimeList = async () => {
 };
 
 const viewAnimeDetails = (anime: Anime) => {
-  selectedAnime.value = anime;
-};
-
-const downloadAll = (anime: Anime) => {
-  console.log('Download all for', anime.title);
-};
-
-const downloadEpisode = (episode: any) => {
-  console.log('Download episode', episode);
-};
-
-const unsubscribe = (anime: Anime) => {
-  console.log('Unsubscribe', anime.title);
-};
-
-const refreshAnime = (anime: Anime) => {
-  console.log('Refresh', anime.title);
+  router.push({ name: 'AnimeDetail', params: { id: anime.id } });
 };
 
 onMounted(() => {

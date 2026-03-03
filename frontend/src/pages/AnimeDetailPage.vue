@@ -1,0 +1,283 @@
+<template>
+  <div class="min-h-screen bg-gray-50">
+    <NavBar />
+    
+    <main class="container mx-auto px-4 py-8">
+      <div v-if="loading" class="flex justify-center items-center h-64">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+      </div>
+      
+      <div v-else-if="anime" class="bg-white rounded-xl shadow-lg overflow-hidden">
+        <div class="relative">
+          <img 
+            :src="anime.coverImage" 
+            alt="Anime Cover" 
+            class="w-full h-80 object-cover"
+          />
+          <div class="absolute top-4 left-4">
+            <button 
+              @click="router.back()"
+              class="!rounded-button whitespace-nowrap bg-white bg-opacity-80 text-gray-800 px-3 py-2 rounded-lg hover:bg-opacity-100 shadow-md"
+            >
+              <i class="fas fa-arrow-left mr-1"></i> 返回
+            </button>
+          </div>
+          <div class="absolute bottom-4 left-4 bg-white bg-opacity-90 text-black px-6 py-3 rounded-xl shadow-lg">
+            <h2 class="text-3xl font-bold">{{ anime.title }}</h2>
+          </div>
+        </div>
+
+        <div class="p-8">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div class="md:col-span-2">
+              <div class="mb-8">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                  <i class="fas fa-info-circle mr-2 text-blue-500"></i> 简介
+                </h3>
+                <p class="text-gray-600 leading-relaxed">{{ anime.description }}</p>
+              </div>
+
+              <div class="mb-8">
+                <div class="flex justify-between items-center mb-6">
+                  <h3 class="text-xl font-semibold text-gray-800 flex items-center">
+                    <i class="fas fa-list-ol mr-2 text-blue-500"></i> 剧集列表
+                  </h3>
+                  <button 
+                    @click="downloadAll"
+                    class="!rounded-button whitespace-nowrap bg-green-500 text-black px-6 py-2 rounded-lg hover:bg-green-600 transition-colors shadow-sm font-medium"
+                  >
+                    <i class="fas fa-download mr-2"></i> 全部下载
+                  </button>
+                </div>
+                
+                <div class="space-y-4">
+                  <div v-if="fetchingEpisodes" class="text-center py-12 text-gray-500">
+                    <div class="animate-pulse flex flex-col items-center">
+                      <i class="fas fa-spinner fa-spin text-3xl mb-4 text-blue-400"></i>
+                      <p>正在获取剧集信息...</p>
+                    </div>
+                  </div>
+                  <div v-else-if="episodes.length === 0" class="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200 text-gray-500">
+                    <i class="fas fa-folder-open text-4xl mb-4 opacity-20"></i>
+                    <p>暂无剧集信息</p>
+                  </div>
+                  <div 
+                    v-else
+                    v-for="(episode, index) in episodes" 
+                    :key="index"
+                    class="flex items-center justify-between p-4 bg-white border border-gray-100 rounded-xl hover:border-blue-200 hover:shadow-md transition-all group"
+                  >
+                    <div class="flex items-center">
+                      <span class="w-10 h-10 flex items-center justify-center bg-blue-50 text-blue-600 rounded-full font-bold mr-4 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                        {{ episode.number }}
+                      </span>
+                      <div>
+                        <h4 class="font-semibold text-gray-800 group-hover:text-blue-600 transition-colors">{{ episode.title }}</h4>
+                        <p class="text-sm text-gray-500">
+                          {{ episode.releaseDate }}
+                          <span v-if="episode.size" class="ml-2 text-xs bg-gray-100 px-2 py-0.5 rounded text-gray-600">
+                            {{ episode.size }}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                      <span 
+                        class="px-3 py-1 rounded-full text-xs font-medium"
+                        :class="getEpisodeStatusClass(episode.status)"
+                      >
+                        {{ getEpisodeStatusText(episode.status) }}
+                      </span>
+                      <button 
+                        v-if="episode.status !== 'Downloaded'"
+                        @click="downloadEpisode(episode)"
+                        class="!rounded-button whitespace-nowrap bg-blue-500 text-black px-4 py-1.5 rounded-lg text-sm hover:bg-blue-600 transition-colors shadow-sm"
+                      >
+                        <i class="fas fa-download mr-1"></i> 下载
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-6">
+              <div class="bg-gray-50 rounded-2xl p-6">
+                <h4 class="text-lg font-bold text-gray-800 mb-4">操作</h4>
+                <div class="space-y-3">
+                  <button 
+                    @click="refreshAnime"
+                    class="w-full !rounded-button whitespace-nowrap bg-white border border-gray-200 text-gray-700 px-4 py-3 rounded-xl hover:bg-gray-50 hover:border-gray-300 transition-all flex items-center justify-center shadow-sm"
+                  >
+                    <i class="fas fa-sync-alt mr-2 text-blue-500"></i> 刷新信息
+                  </button>
+                  <button 
+                    @click="unsubscribe"
+                    class="w-full !rounded-button whitespace-nowrap bg-red-50 text-red-600 px-4 py-3 rounded-xl hover:bg-red-100 transition-all flex items-center justify-center font-medium"
+                  >
+                    <i class="fas fa-trash-alt mr-2"></i> 取消订阅
+                  </button>
+                </div>
+              </div>
+              
+              <div class="bg-blue-50 rounded-2xl p-6">
+                <h4 class="text-lg font-bold text-gray-800 mb-4">订阅详情</h4>
+                <div class="space-y-4 text-sm">
+                  <div class="flex justify-between">
+                    <span class="text-gray-500">最后更新</span>
+                    <span class="text-gray-800 font-medium">{{ anime.lastUpdated }}</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-gray-500">状态</span>
+                    <span class="text-gray-800 font-medium capitalize">{{ getStatusText(anime.status) }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div v-else class="text-center py-20">
+        <i class="fas fa-exclamation-triangle text-5xl text-yellow-400 mb-4"></i>
+        <p class="text-xl text-gray-600">未找到番剧信息</p>
+        <button @click="router.push('/')" class="mt-6 text-blue-500 hover:underline">返回首页</button>
+      </div>
+    </main>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { apiClient } from '../api/client';
+import type { Anime, Episode } from '../types/anime';
+import NavBar from '../components/NavBar.vue';
+
+const route = useRoute();
+const router = useRouter();
+const bangumiId = route.params.id as string;
+
+const anime = ref<Anime | null>(null);
+const episodes = ref<Episode[]>([]);
+const loading = ref(true);
+const fetchingEpisodes = ref(false);
+
+const parseEpisodeNumber = (title: string): number => {
+  const match = title.match(/★(\d+)★/) || title.match(/\[(\d+)\]/) || title.match(/\s(\d+)\s/) || title.match(/第(\d+)[话集]/);
+  return match && match[1] ? parseInt(match[1], 10) : 0;
+};
+
+const fetchAnimeInfo = async () => {
+  try {
+    const info = await apiClient.getAnimeInfo(bangumiId);
+    anime.value = {
+      id: info.bangumi_id,
+      title: info.title,
+      description: info.official_website || '暂无描述',
+      coverImage: info.poster_url || '',
+      lastUpdated: info.broadcast_date || '',
+      status: 'active',
+      episodes: []
+    };
+  } catch (error) {
+    console.error('Failed to fetch anime info:', error);
+  }
+};
+
+const fetchEpisodes = async () => {
+  fetchingEpisodes.value = true;
+  try {
+    const xmlText = await apiClient.getBangumiRSSContent(bangumiId);
+    const parser = new DOMParser();
+    const xmlDoc = parser.parseFromString(xmlText, "text/xml");
+    const items = xmlDoc.querySelectorAll("item");
+    const newEpisodes: Episode[] = [];
+    
+    items.forEach((item, index) => {
+      const title = item.querySelector("title")?.textContent || "";
+      const pubDateStr = item.querySelector("pubDate")?.textContent || "";
+      const contentLengthStr = item.querySelector("contentLength")?.textContent || "0";
+      
+      let number = parseEpisodeNumber(title);
+      if (number === 0) {
+        number = items.length - index;
+      }
+
+      // 格式化文件大小
+      let size = "";
+      const bytes = parseInt(contentLengthStr, 10);
+      if (bytes > 0) {
+        const mb = bytes / (1024 * 1024);
+        size = mb.toFixed(0) + " MB";
+      }
+      
+      newEpisodes.push({
+        number,
+        title,
+        releaseDate: pubDateStr ? new Date(pubDateStr).toLocaleDateString() : "",
+        size,
+        status: 'Not Downloaded' 
+      });
+    });
+    
+    episodes.value = newEpisodes;
+  } catch (error) {
+    console.error('Failed to fetch episodes:', error);
+  } finally {
+    fetchingEpisodes.value = false;
+  }
+};
+
+onMounted(async () => {
+  loading.value = true;
+  await fetchAnimeInfo();
+  if (anime.value) {
+    await fetchEpisodes();
+  }
+  loading.value = false;
+});
+
+const downloadAll = () => {
+  console.log('Download all');
+};
+
+const downloadEpisode = (episode: Episode) => {
+  console.log('Download episode', episode);
+};
+
+const unsubscribe = () => {
+  console.log('Unsubscribe');
+};
+
+const refreshAnime = async () => {
+  await fetchEpisodes();
+};
+
+const getEpisodeStatusClass = (status: string) => {
+  switch (status) {
+    case 'Downloaded': return 'bg-green-100 text-green-800';
+    case 'Downloading': return 'bg-yellow-100 text-yellow-800';
+    case 'Not Downloaded': return 'bg-gray-100 text-gray-800';
+    default: return 'bg-gray-100 text-gray-800';
+  }
+};
+
+const getEpisodeStatusText = (status: string) => {
+  switch (status) {
+    case 'Downloaded': return '已下载';
+    case 'Downloading': return '下载中';
+    case 'Not Downloaded': return '未下载';
+    default: return status;
+  }
+};
+
+const getStatusText = (status: string) => {
+  switch (status) {
+    case 'active': return '连载中';
+    case 'completed': return '已完结';
+    case 'paused': return '暂停';
+    default: return '未知';
+  }
+};
+</script>

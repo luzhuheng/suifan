@@ -59,7 +59,8 @@ func (s *BangumiService) AddSubscription(rssURL string) error {
 	}
 
 	// 4. 保存 RSS 链接
-	rss := models.RSS{Link: rssURL}
+	link := strings.TrimPrefix(rssURL, "https://mikanani.me/RSS")
+	rss := models.RSS{Link: link}
 	// 使用 FirstOrCreate 避免重复，或者处理错误
 	if err := s.db.Create(&rss).Error; err != nil {
 		// 如果是唯一约束失败，说明已经存在，可以忽略
@@ -94,6 +95,30 @@ func (s *BangumiService) GetAnimeInfos(page, pageSize int) ([]models.AnimeInfo, 
 	}
 
 	return infos, total, nil
+}
+
+// GetAnimeInfo 根据 bangumiId 获取单个番剧信息
+func (s *BangumiService) GetAnimeInfo(bangumiId string) (*models.AnimeInfo, error) {
+	var info models.AnimeInfo
+	if err := s.db.Where("bangumi_id = ?", bangumiId).First(&info).Error; err != nil {
+		return nil, err
+	}
+	return &info, nil
+}
+
+// GetRSSLinks 根据 bangumiId 获取所有相关的 RSS 链接
+func (s *BangumiService) GetRSSLinks(bangumiId string) ([]string, error) {
+	var links []string
+	prefix := "/Bangumi?bangumiId=" + bangumiId
+
+	// 查询 link 字段以特定前缀开头的所有记录
+	if err := s.db.Model(&models.RSS{}).
+		Where("link LIKE ?", prefix+"%").
+		Pluck("link", &links).Error; err != nil {
+		return nil, err
+	}
+
+	return links, nil
 }
 
 // fetchAndParseBangumi 从 Mikan 网站抓取并解析番剧信息

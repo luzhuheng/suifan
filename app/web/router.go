@@ -18,7 +18,15 @@ func NewServer(app *api.App) http.Handler {
 	// Web: GET /api/bangumi/list?page=1&pageSize=10
 	mux.HandleFunc("/api/bangumi/list", enableCors(handler.GetAnimeList))
 
-	// 4. 配置管理
+	// 2.1 获取单个动画信息
+	// Web: GET /api/bangumi/info?bangumiId=123
+	mux.HandleFunc("/api/bangumi/info", enableCors(handler.GetAnimeInfo))
+
+	// 4. 获取指定 Bangumi 的 RSS 内容
+	// Web: GET /api/bangumi/rss/content?bangumiId=123
+	mux.HandleFunc("/api/bangumi/rss/content", enableCors(handler.GetBangumiRSSContent))
+
+	// 6. 配置管理
 	// Web: GET/POST /api/config
 	mux.HandleFunc("/api/config", enableCors(handler.HandleConfig))
 

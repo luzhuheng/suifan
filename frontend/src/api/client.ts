@@ -1,4 +1,4 @@
-import type { AnimeListResponse } from '../types/anime';
+import type { AnimeListResponse, RSSDetailsResponse } from '../types/anime';
 import type { Config } from '../types/config';
 
 // 扩展 window 对象以包含基于 API.md 描述的 Wails 运行时
@@ -9,8 +9,13 @@ declare global {
         App?: {
           AddBangumiSubscription(url: string): Promise<string>;
           GetAnimeList(page: number, pageSize: number): Promise<AnimeListResponse>;
+          GetAnimeInfo(bangumiId: string): Promise<AnimeInfo>;
           GetConfig(): Promise<Config>;
           SaveConfig(config: Config): Promise<string>;
+          GetBangumiRSSLinks(bangumiId: string): Promise<string[]>;
+          GetBangumiRSSContent(bangumiId: string): Promise<string>;
+          GetRSSDetails(url: string): Promise<RSSDetailsResponse>;
+          FetchRSS(url: string): Promise<string>;
         };
       };
     };
@@ -87,6 +92,122 @@ export class ApiClient {
       }
       
       return response.json();
+    }
+  }
+
+  /**
+   * 获取番剧详情
+   * Wails: App.GetAnimeInfo(bangumiId: string)
+   * Web: GET /api/bangumi/info
+   */
+  async getAnimeInfo(bangumiId: string): Promise<AnimeInfo> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.GetAnimeInfo(bangumiId);
+      } catch (err) {
+        console.error('Wails GetAnimeInfo error:', err);
+        throw err;
+      }
+    } else {
+      const params = new URLSearchParams({
+        bangumiId: bangumiId,
+      });
+      
+      const response = await fetch(`${this.baseUrl}/bangumi/info?${params}`);
+      
+      if (!response.ok) {
+        throw new Error(`Failed to fetch anime info: ${response.status}`);
+      }
+      
+      return response.json();
+    }
+  }
+
+  /**
+   * 获取 Bangumi RSS 链接列表链接
+   * Wails: App.GetBangumiRSSLinks(bangumiId: string)
+   * Web: GET /api/bangumi/rss?bangumiId=123
+   */
+  async getBangumiRSSLinks(bangumiId: string): Promise<string[]> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.GetBangumiRSSLinks(bangumiId);
+      } catch (err) {
+        console.error('Wails GetBangumiRSSLinks error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/bangumi/rss?bangumiId=${bangumiId}`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch RSS links: ${response.status}`);
+      }
+      return response.json();
+    }
+  }
+
+  /**
+   * 获取 Bangumi RSS 内容 (后端获取链接并请求内容)
+   * Wails: App.GetBangumiRSSContent(bangumiId: string)
+   * Web: GET /api/bangumi/rss/content?bangumiId=123
+   */
+  async getBangumiRSSContent(bangumiId: string): Promise<string> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.GetBangumiRSSContent(bangumiId);
+      } catch (err) {
+        console.error('Wails GetBangumiRSSContent error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/bangumi/rss/content?bangumiId=${bangumiId}`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch RSS content: ${response.status}`);
+      }
+      return response.text();
+    }
+  }
+
+  /**
+   * 获取 RSS 详情
+   * Wails: App.GetRSSDetails(url: string)
+   * Web: GET /api/rss/details?url=...
+   */
+  async getRSSDetails(url: string): Promise<RSSDetailsResponse> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.GetRSSDetails(url);
+      } catch (err) {
+        console.error('Wails GetRSSDetails error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/rss/details?url=${encodeURIComponent(url)}`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch RSS details: ${response.status}`);
+      }
+      return response.json();
+    }
+  }
+
+  /**
+   * 获取 RSS 原始内容（代理）
+   * Wails: App.FetchRSS(url: string)
+   * Web: GET /api/proxy/rss?url=...
+   */
+  async fetchRSS(url: string): Promise<string> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.FetchRSS(url);
+      } catch (err) {
+        console.error('Wails FetchRSS error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/proxy/rss?url=${encodeURIComponent(url)}`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch RSS content: ${response.status}`);
+      }
+      return response.text();
     }
   }
 

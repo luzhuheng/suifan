@@ -80,6 +80,59 @@ func (h *Handler) GetAnimeList(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetAnimeInfo 获取单个番剧信息
+// GET /api/bangumi/info?bangumiId=123
+func (h *Handler) GetAnimeInfo(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	bangumiId := r.URL.Query().Get("bangumiId")
+	if bangumiId == "" {
+		http.Error(w, "bangumiId is required", http.StatusBadRequest)
+		return
+	}
+
+	info, err := h.app.GetAnimeInfo(bangumiId)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to get anime info: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(info); err != nil {
+		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
+		return
+	}
+}
+
+// GetBangumiRSSContent 获取 Bangumi RSS 内容
+// GET /api/bangumi/rss/content?bangumiId=123
+func (h *Handler) GetBangumiRSSContent(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	bangumiId := r.URL.Query().Get("bangumiId")
+	if bangumiId == "" {
+		http.Error(w, "bangumiId is required", http.StatusBadRequest)
+		return
+	}
+
+	content, err := h.app.GetBangumiRSSContent(bangumiId)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to get rss content: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/xml; charset=utf-8")
+	// 允许跨域
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Write([]byte(content))
+}
+
 // HandleConfig 处理配置的获取和保存
 // GET/POST /api/config
 func (h *Handler) HandleConfig(w http.ResponseWriter, r *http.Request) {

@@ -3,6 +3,8 @@ package core
 import (
 	"anime-rss-downloader/app/models"
 	"github.com/mmcdole/gofeed"
+	"io"
+	"net/http"
 )
 
 type RSSService struct {
@@ -43,4 +45,19 @@ func (s *RSSService) Fetch(url string) (*models.Anime, []models.Episode, error) 
 		})
 	}
 	return anime, episodes, nil
+}
+
+// FetchRaw 获取原始 RSS 文本
+func (s *RSSService) FetchRaw(url string) (string, error) {
+	resp, err := http.Get(url)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", err
+	}
+	return string(body), nil
 }
