@@ -160,3 +160,81 @@ func (h *Handler) HandleConfig(w http.ResponseWriter, r *http.Request) {
 
 	http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 }
+
+// DownloadEpisode 处理下载请求
+// POST /api/download
+func (h *Handler) DownloadEpisode(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var payload struct {
+		Link string `json:"link"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	result := h.app.DownloadEpisode(payload.Link)
+	w.Write([]byte(result))
+}
+
+// GetDownloads 获取下载列表
+// GET /api/downloads
+func (h *Handler) GetDownloads(w http.ResponseWriter, r *http.Request) {
+	list := h.app.GetDownloads()
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(list)
+}
+
+// ControlDownload 控制下载（暂停/继续）
+// POST /api/download/control
+func (h *Handler) ControlDownload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var payload struct {
+		InfoHash string `json:"infoHash"`
+		Action   string `json:"action"` // "pause" or "resume"
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	var result string
+	if payload.Action == "pause" {
+		result = h.app.PauseDownload(payload.InfoHash)
+	} else if payload.Action == "resume" {
+		result = h.app.ResumeDownload(payload.InfoHash)
+	} else {
+		http.Error(w, "Invalid action", http.StatusBadRequest)
+		return
+	}
+
+	w.Write([]byte(result))
+}
+
+// SetSpeedLimit 设置限速
+// POST /api/download/limit
+func (h *Handler) SetSpeedLimit(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var payload struct {
+		LimitKB int64 `json:"limitKB"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	result := h.app.SetDownloadSpeedLimit(payload.LimitKB)
+	w.Write([]byte(result))
+}

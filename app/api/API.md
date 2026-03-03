@@ -136,3 +136,43 @@ interface Config {
 *   **Wails**: `App.SaveConfig(config: Config) -> Promise<string>`
 *   **Web API**: `POST /api/config`
     *   Body: `{ "download_path": "D:\\AnimeDownload" }`
+
+### C. 下载管理 (Download)
+
+#### 1. 开始下载
+*   **功能**: 添加磁力链接到下载队列。
+*   **Wails**: `App.DownloadEpisode(link: string) -> Promise<string>`
+*   **Web API**: `POST /api/download`
+    *   Body: `{ "link": "magnet:?xt=urn:btih:..." }`
+
+#### 2. 获取下载列表
+*   **功能**: 获取所有下载任务的状态。
+*   **Wails**: `App.GetDownloads() -> Promise<DownloadInfo[]>`
+*   **Web API**: `GET /api/downloads`
+*   **Response**:
+    ```json
+    [
+      {
+        "infoHash": "...",
+        "name": "Filename",
+        "progress": 50.5,
+        "speed": 102400,
+        "totalSize": 104857600,
+        "downloaded": 52428800,
+        "state": "downloading",
+        "peers": 10
+      }
+    ]
+    ```
+
+#### 3. 控制下载
+*   **功能**: 暂停或继续下载任务。
+*   **Wails**: `App.PauseDownload(infoHash: string)`, `App.ResumeDownload(infoHash: string)`
+*   **Web API**: `POST /api/download/control`
+    *   Body: `{ "infoHash": "...", "action": "pause" | "resume" }`
+
+#### 4. 设置限速
+*   **功能**: 设置全局下载速度限制。
+*   **Wails**: `App.SetDownloadSpeedLimit(limitKB: number) -> Promise<string>`
+*   **Web API**: `POST /api/download/limit`
+    *   Body: `{ "limitKB": 1024 }`

@@ -1,6 +1,7 @@
 export interface Episode {
   number: number;
   title: string;
+  link: string;
   releaseDate: string;
   size?: string;
   status: 'Not Downloaded' | 'Downloading' | 'Downloaded';

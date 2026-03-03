@@ -24,10 +24,19 @@ type App struct {
 
 // NewApp 创建一个新的 App 应用程序结构体
 func NewApp() *App {
+	configService := core.NewConfigService("config.json")
+	// 尝试加载配置以获取下载路径
+	_ = configService.Load()
+	config := configService.GetConfig()
+	downloadPath := config.DownloadPath
+	if downloadPath == "" {
+		downloadPath = "downloads"
+	}
+
 	return &App{
 		rssService:      core.NewRSSService(),
-		downloadManager: core.NewDownloadManager(),
-		configService:   core.NewConfigService("config.json"),
+		downloadManager: core.NewDownloadManager(downloadPath),
+		configService:   configService,
 	}
 }
 
@@ -121,6 +130,37 @@ func (a *App) FetchRSS(uri string) (string, error) {
 		return "", err
 	}
 	return resp, nil
+}
+
+// GetDownloads 获取下载列表
+func (a *App) GetDownloads() []core.DownloadInfo {
+	return a.downloadManager.GetDownloads()
+}
+
+// PauseDownload 暂停下载
+func (a *App) PauseDownload(infoHash string) string {
+	err := a.downloadManager.Pause(infoHash)
+	if err != nil {
+		return "Error: " + err.Error()
+	}
+	return "Success"
+}
+
+// ResumeDownload 继续下载
+func (a *App) ResumeDownload(infoHash string) string {
+	err := a.downloadManager.Resume(infoHash)
+	if err != nil {
+		return "Error: " + err.Error()
+	}
+	return "Success"
+}
+
+// SetDownloadSpeedLimit 设置下载速度限制 (KB/s)
+func (a *App) SetDownloadSpeedLimit(limitKB int64) string {
+	// 转换为 bytes/s
+	limit := limitKB * 1024
+	a.downloadManager.SetGlobalSpeedLimit(limit)
+	return fmt.Sprintf("Speed limit set to %d KB/s", limitKB)
 }
 
 // GetConfig 返回当前配置

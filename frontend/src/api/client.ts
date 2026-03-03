@@ -16,6 +16,7 @@ declare global {
           GetBangumiRSSContent(bangumiId: string): Promise<string>;
           GetRSSDetails(url: string): Promise<RSSDetailsResponse>;
           FetchRSS(url: string): Promise<string>;
+          DownloadEpisode(link: string): Promise<string>;
         };
       };
     };
@@ -258,6 +259,35 @@ export class ApiClient {
       if (!response.ok) {
         const errorText = await response.text();
         throw new Error(`Failed to save config: ${response.status} ${errorText}`);
+      }
+      
+      return response.text();
+    }
+  }
+
+  /**
+   * 下载剧集
+   * Wails: App.DownloadEpisode(link: string)
+   * Web: POST /api/download
+   */
+  async downloadEpisode(link: string): Promise<string> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.DownloadEpisode(link);
+      } catch (err) {
+        console.error('Wails DownloadEpisode error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/download`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link }),
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to download episode: ${response.status} ${errorText}`);
       }
       
       return response.text();

@@ -30,6 +30,19 @@ func NewServer(app *api.App) http.Handler {
 	// Web: GET/POST /api/config
 	mux.HandleFunc("/api/config", enableCors(handler.HandleConfig))
 
+	// 7. 下载管理
+	// Web: POST /api/download
+	mux.HandleFunc("/api/download", enableCors(handler.DownloadEpisode))
+
+	// Web: GET /api/downloads
+	mux.HandleFunc("/api/downloads", enableCors(handler.GetDownloads))
+
+	// Web: POST /api/download/control
+	mux.HandleFunc("/api/download/control", enableCors(handler.ControlDownload))
+
+	// Web: POST /api/download/limit
+	mux.HandleFunc("/api/download/limit", enableCors(handler.SetSpeedLimit))
+
 	return mux
 }
 

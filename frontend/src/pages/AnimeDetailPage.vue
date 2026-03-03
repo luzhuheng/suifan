@@ -212,9 +212,22 @@ const fetchEpisodes = async () => {
         size = mb.toFixed(0) + " MB";
       }
       
+      // 优先从 enclosure 获取下载链接，其次尝试从 link 获取并拼接 .torrent
+      let link = item.querySelector("enclosure")?.getAttribute("url") || "";
+      if (!link) {
+        const linkNode = item.querySelector("link");
+        if (linkNode) {
+          const rawLink = linkNode.textContent?.trim() || "";
+          if (rawLink) {
+            link = rawLink.endsWith(".torrent") ? rawLink : rawLink + ".torrent";
+          }
+        }
+      }
+
       newEpisodes.push({
         number,
         title,
+        link,
         releaseDate: pubDateStr ? new Date(pubDateStr).toLocaleDateString() : "",
         size,
         status: 'Not Downloaded' 
@@ -242,8 +255,21 @@ const downloadAll = () => {
   console.log('Download all');
 };
 
-const downloadEpisode = (episode: Episode) => {
-  console.log('Download episode', episode);
+const downloadEpisode = async (episode: Episode) => {
+  if (!episode.link) {
+    console.error('No download link for episode:', episode.title);
+    return;
+  }
+
+  try {
+    episode.status = 'Downloading';
+    await apiClient.downloadEpisode(episode.link);
+    console.log('Download started for:', episode.title);
+  } catch (error) {
+    console.error('Failed to start download:', error);
+    episode.status = 'Not Downloaded';
+    // 这里可以添加一个通知提示失败
+  }
 };
 
 const unsubscribe = () => {
