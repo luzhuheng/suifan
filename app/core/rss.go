@@ -28,7 +28,7 @@ func (s *RSSService) Fetch(url string) (*models.Anime, []models.Episode, error) 
 
 	var episodes []models.Episode
 	for _, item := range feed.Items {
-		// Some feeds put magnet link in Enclosures or Link
+		// 一些订阅源将磁力链接放在 Enclosures 或 Link 中
 		link := item.Link
 		if len(item.Enclosures) > 0 {
 			link = item.Enclosures[0].URL

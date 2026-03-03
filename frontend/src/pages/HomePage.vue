@@ -70,7 +70,7 @@ const fetchAnimeList = async () => {
       coverImage: info.poster_url || '',
       lastUpdated: info.broadcast_date || '',
       status: 'active',
-      episodes: [] // API does not return episodes in the list
+      episodes: [] // API 列表中未返回剧集
     }));
   } catch (error) {
     console.error('Failed to fetch anime list:', error);

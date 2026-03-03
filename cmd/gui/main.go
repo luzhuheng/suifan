@@ -13,10 +13,10 @@ import (
 var assets embed.FS
 
 func main() {
-	// Create an instance of the app structure
+	// 创建应用程序结构体实例
 	app := api.NewApp()
 
-	// Create application with options
+	// 使用选项创建应用程序
 	err := wails.Run(&options.App{
 		Title:  "Anime RSS Downloader",
 		Width:  1024,

@@ -2,13 +2,13 @@ package models
 
 import "gorm.io/gorm"
 
-// RSS represents an RSS subscription link
+// RSS 表示一个 RSS 订阅链接
 type RSS struct {
 	gorm.Model
 	Link string `json:"link" gorm:"uniqueIndex"`
 }
 
-// AnimeInfo represents metadata about an anime from Bangumi
+// AnimeInfo 表示来自 Bangumi 的番剧元数据
 type AnimeInfo struct {
 	gorm.Model
 	BangumiID       string `json:"bangumi_id" gorm:"uniqueIndex"`

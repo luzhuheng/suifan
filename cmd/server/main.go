@@ -12,10 +12,10 @@ import (
 
 func main() {
 	app := api.NewApp()
-	// Initialize the application context
+	// 初始化应用程序上下文
 	app.Startup(context.Background())
 
-	// Initialize the HTTP server
+	// 初始化 HTTP 服务器
 	mux := web.NewServer(app)
 
 	port := ":8080"

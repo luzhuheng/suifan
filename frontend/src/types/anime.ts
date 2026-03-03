@@ -15,7 +15,7 @@ export interface Anime {
   episodes: Episode[];
 }
 
-// API Response Types
+// API 响应类型
 export interface AnimeInfo {
   bangumi_id: string;
   title: string;

@@ -118,10 +118,10 @@ func (s *BangumiService) fetchAndParseBangumi(bangumiId string) (*models.AnimeIn
 		BangumiID: bangumiId,
 	}
 
-	// Parse Title
+	// 解析标题
 	info.Title = doc.Find(".bangumi-title").Text()
 
-	// Parse Info nodes
+	// 解析信息节点
 	// 5个class="bangumi-info"节点，信息依次为：放送日期、总集数、放送开始、官方网站、Bangumi番组计划链接
 	doc.Find(".bangumi-info").Each(func(i int, s *goquery.Selection) {
 		text := strings.TrimSpace(s.Text())
@@ -139,16 +139,16 @@ func (s *BangumiService) fetchAndParseBangumi(bangumiId string) (*models.AnimeIn
 		}
 	})
 
-	// Parse Poster
+	// 解析海报
 	// class="bangumi-poster" style="background-image: url('/images/Bangumi/202510/02a0fa4c.jpg?width=400&height=560&format=webp');"
 	style, exists := doc.Find(".bangumi-poster").Attr("style")
 	if exists {
-		// Extract URL from style
+		// 从样式中提取 URL
 		re := regexp.MustCompile(`url\('([^']+)'\)`)
 		matches := re.FindStringSubmatch(style)
 		if len(matches) >= 2 {
 			info.PosterURL = matches[1]
-			// Handle relative URL if necessary. Mikan usually uses relative paths like /images/...
+			// 如有必要处理相对 URL。Mikan 通常使用像 /images/... 这样的相对路径
 			if strings.HasPrefix(info.PosterURL, "/") {
 				info.PosterURL = "https://mikanani.me" + info.PosterURL
 			}

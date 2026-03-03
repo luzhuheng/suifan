@@ -12,7 +12,7 @@ func InitDB(path string) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	// Auto migrate
+	// 自动迁移
 	err = db.AutoMigrate(
 		&models.Anime{}, 
 		&models.Episode{},

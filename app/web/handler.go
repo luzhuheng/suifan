@@ -10,17 +10,17 @@ import (
 	"anime-rss-downloader/app/models"
 )
 
-// Handler handles HTTP requests
+// Handler 处理 HTTP 请求
 type Handler struct {
 	app *api.App
 }
 
-// NewHandler creates a new HTTP handler
+// NewHandler 创建一个新的 HTTP 处理器
 func NewHandler(app *api.App) *Handler {
 	return &Handler{app: app}
 }
 
-// AddBangumiSubscription handles adding a Bangumi subscription
+// AddBangumiSubscription 处理添加 Bangumi 订阅请求
 // POST /api/subscriptions/bangumi
 func (h *Handler) AddBangumiSubscription(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -48,7 +48,7 @@ func (h *Handler) AddBangumiSubscription(w http.ResponseWriter, r *http.Request)
 	w.Write([]byte(result))
 }
 
-// GetAnimeList handles getting the anime list
+// GetAnimeList 处理获取动画列表请求
 // GET /api/bangumi/list
 func (h *Handler) GetAnimeList(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -80,7 +80,7 @@ func (h *Handler) GetAnimeList(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// AddSubscription handles legacy subscription add
+// AddSubscription 处理旧版订阅添加请求
 // GET /api/add
 func (h *Handler) AddSubscription(w http.ResponseWriter, r *http.Request) {
 	url := r.URL.Query().Get("url")
@@ -92,7 +92,7 @@ func (h *Handler) AddSubscription(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(w, result)
 }
 
-// HandleConfig handles getting and saving config
+// HandleConfig 处理配置的获取和保存
 // GET/POST /api/config
 func (h *Handler) HandleConfig(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
