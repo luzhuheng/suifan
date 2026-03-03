@@ -80,18 +80,6 @@ func (h *Handler) GetAnimeList(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// AddSubscription 处理旧版订阅添加请求
-// GET /api/add
-func (h *Handler) AddSubscription(w http.ResponseWriter, r *http.Request) {
-	url := r.URL.Query().Get("url")
-	if url == "" {
-		fmt.Fprintf(w, "URL required")
-		return
-	}
-	result := h.app.AddSubscription(url)
-	fmt.Fprint(w, result)
-}
-
 // HandleConfig 处理配置的获取和保存
 // GET/POST /api/config
 func (h *Handler) HandleConfig(w http.ResponseWriter, r *http.Request) {

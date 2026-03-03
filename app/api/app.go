@@ -49,15 +49,6 @@ func (a *App) Startup(ctx context.Context) {
 	a.bangumiService = core.NewBangumiService(db)
 }
 
-// AddSubscription 获取 RSS 并返回标题
-func (a *App) AddSubscription(url string) string {
-	anime, episodes, err := a.rssService.Fetch(url)
-	if err != nil {
-		return "Error: " + err.Error()
-	}
-	return fmt.Sprintf("Added %s with %d episodes", anime.Title, len(episodes))
-}
-
 // DownloadEpisode 开始下载
 func (a *App) DownloadEpisode(link string) string {
 	err := a.downloadManager.AddDownload(link)

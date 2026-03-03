@@ -18,9 +18,6 @@ func NewServer(app *api.App) http.Handler {
 	// Web: GET /api/bangumi/list?page=1&pageSize=10
 	mux.HandleFunc("/api/bangumi/list", enableCors(handler.GetAnimeList))
 
-	// 3. 简单添加订阅（旧版/CLI 使用）
-	mux.HandleFunc("/api/add", enableCors(handler.AddSubscription))
-
 	// 4. 配置管理
 	// Web: GET/POST /api/config
 	mux.HandleFunc("/api/config", enableCors(handler.HandleConfig))
