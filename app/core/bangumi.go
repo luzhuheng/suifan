@@ -182,3 +182,34 @@ func (s *BangumiService) fetchAndParseBangumi(bangumiId string) (*models.AnimeIn
 
 	return info, nil
 }
+
+// UpdateAnimeFilters 更新番剧过滤条件
+func (s *BangumiService) UpdateAnimeFilters(bangumiId string, include string, exclude string) error {
+	var info models.AnimeInfo
+	if err := s.db.Where("bangumi_id = ?", bangumiId).First(&info).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			// 如果没有找到番剧信息，可能需要创建？
+			// 但一般情况下，进入详情页时已经 fetchAndParseBangumi 并保存了。
+			// 如果不存在，尝试抓取并保存
+			newInfo, err := s.fetchAndParseBangumi(bangumiId)
+			if err != nil {
+				return fmt.Errorf("未找到番剧信息且无法抓取: %w", err)
+			}
+			info = *newInfo
+			info.IncludeKeywords = include
+			info.ExcludeKeywords = exclude
+			if err := s.db.Create(&info).Error; err != nil {
+				return fmt.Errorf("保存番剧信息失败: %w", err)
+			}
+			return nil
+		}
+		return err
+	}
+
+	info.IncludeKeywords = include
+	info.ExcludeKeywords = exclude
+	if err := s.db.Save(&info).Error; err != nil {
+		return fmt.Errorf("更新过滤条件失败: %w", err)
+	}
+	return nil
+}

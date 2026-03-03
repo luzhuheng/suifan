@@ -19,10 +19,14 @@ type AnimeInfo struct {
 	OfficialWebsite string `json:"official_website"` // 官方网站
 	ProjectLink     string `json:"project_link"`     // Bangumi番组计划链接
 	PosterURL       string `json:"poster_url"`       // 海报链接
+	IncludeKeywords string `json:"include_keywords"` // 必须包含的关键词
+	ExcludeKeywords string `json:"exclude_keywords"` // 必须排除的关键词
 }
 
 // RSSContent 包含 RSS 链接和内容
 type RSSContent struct {
-	RSSLink string `json:"rssLink"`
-	Content string `json:"content"`
+	RSSLink         string `json:"rssLink"`
+	Content         string `json:"content"`
+	IncludeKeywords string `json:"include_keywords"` // 必须包含的关键词
+	ExcludeKeywords string `json:"exclude_keywords"` // 必须排除的关键词
 }

@@ -126,10 +126,32 @@ func (a *App) GetBangumiRSSContent(bangumiId string) (*models.RSSContent, error)
 		return nil, err
 	}
 
+	// 尝试获取番剧信息以获取过滤条件
+	var include, exclude string
+	info, err := a.bangumiService.GetAnimeInfo(bangumiId)
+	if err == nil && info != nil {
+		include = info.IncludeKeywords
+		exclude = info.ExcludeKeywords
+	}
+
 	return &models.RSSContent{
-		RSSLink: rssLink,
-		Content: content,
+		RSSLink:         rssLink,
+		Content:         content,
+		IncludeKeywords: include,
+		ExcludeKeywords: exclude,
 	}, nil
+}
+
+// UpdateAnimeFilters 更新番剧过滤条件
+func (a *App) UpdateAnimeFilters(bangumiId string, include string, exclude string) string {
+	if a.bangumiService == nil {
+		return "Error: 服务未初始化"
+	}
+	err := a.bangumiService.UpdateAnimeFilters(bangumiId, include, exclude)
+	if err != nil {
+		return "Error: " + err.Error()
+	}
+	return "Success"
 }
 
 // FetchRSS 直接获取 RSS 内容（字符串），用于前端解析

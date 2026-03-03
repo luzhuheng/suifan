@@ -15,6 +15,7 @@ declare global {
           GetBangumiRSSContent(bangumiId: string): Promise<RSSContent>;
           GetRSSDetails(url: string): Promise<RSSDetailsResponse>;
           FetchRSS(url: string): Promise<string>;
+          UpdateAnimeFilters(bangumiId: string, include: string, exclude: string): Promise<string>;
           DownloadEpisode(link: string, rssLink: string): Promise<string>;
           GetDownloadStatus(magnetLinks: string[]): Promise<Record<string, string>>;
           GetDownloads(): Promise<DownloadInfo[]>;
@@ -212,6 +213,35 @@ export class ApiClient {
       if (!response.ok) {
         throw new Error(`Failed to fetch RSS content: ${response.status}`);
       }
+      return response.text();
+    }
+  }
+
+  /**
+   * 更新番剧过滤条件
+   * Wails: App.UpdateAnimeFilters(bangumiId: string, include: string, exclude: string)
+   * Web: POST /api/bangumi/filters
+   */
+  async updateAnimeFilters(bangumiId: string, include: string, exclude: string): Promise<string> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.UpdateAnimeFilters(bangumiId, include, exclude);
+      } catch (err) {
+        console.error('Wails UpdateAnimeFilters error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/bangumi/filters`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bangumiId, includeKeywords: include, excludeKeywords: exclude }),
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to update filters: ${response.status} ${errorText}`);
+      }
+      
       return response.text();
     }
   }

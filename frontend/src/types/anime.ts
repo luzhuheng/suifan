@@ -61,6 +61,8 @@ export interface RSSDetailsResponse {
 export interface RSSContent {
   rssLink: string;
   content: string;
+  include_keywords?: string;
+  exclude_keywords?: string;
 }
 
 export interface DownloadInfo {

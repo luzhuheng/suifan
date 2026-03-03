@@ -135,6 +135,39 @@ func (h *Handler) GetBangumiRSSContent(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// UpdateAnimeFilters 更新番剧过滤条件
+// POST /api/bangumi/filters
+func (h *Handler) UpdateAnimeFilters(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var payload struct {
+		BangumiId       string `json:"bangumiId"`
+		IncludeKeywords string `json:"includeKeywords"`
+		ExcludeKeywords string `json:"excludeKeywords"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	if payload.BangumiId == "" {
+		http.Error(w, "bangumiId is required", http.StatusBadRequest)
+		return
+	}
+
+	result := h.app.UpdateAnimeFilters(payload.BangumiId, payload.IncludeKeywords, payload.ExcludeKeywords)
+	if result != "Success" {
+		http.Error(w, result, http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Write([]byte(result))
+}
+
 // HandleConfig 处理配置的获取和保存
 // GET/POST /api/config
 func (h *Handler) HandleConfig(w http.ResponseWriter, r *http.Request) {

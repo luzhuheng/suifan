@@ -42,12 +42,20 @@
                   <h3 class="text-xl font-semibold text-gray-800 flex items-center">
                     <i class="fas fa-list-ol mr-2 text-blue-500"></i> 剧集列表
                   </h3>
-                  <button 
-                    @click="downloadAll"
-                    class="!rounded-button whitespace-nowrap bg-green-500 text-black px-6 py-2 rounded-lg hover:bg-green-600 transition-colors shadow-sm font-medium"
-                  >
-                    <i class="fas fa-download mr-2"></i> 全部下载
-                  </button>
+                  <div class="flex space-x-3">
+                    <button 
+                      @click="openFilterModal"
+                      class="!rounded-button whitespace-nowrap bg-blue-100 text-blue-600 px-4 py-2 rounded-lg hover:bg-blue-200 transition-colors shadow-sm font-medium flex items-center"
+                    >
+                      <i class="fas fa-filter mr-2"></i> 过滤
+                    </button>
+                    <button 
+                      @click="downloadAll"
+                      class="!rounded-button whitespace-nowrap bg-green-500 text-black px-6 py-2 rounded-lg hover:bg-green-600 transition-colors shadow-sm font-medium"
+                    >
+                      <i class="fas fa-download mr-2"></i> 全部下载
+                    </button>
+                  </div>
                 </div>
                 
                 <div class="space-y-4">
@@ -57,13 +65,13 @@
                       <p>正在获取剧集信息...</p>
                     </div>
                   </div>
-                  <div v-else-if="episodes.length === 0" class="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200 text-gray-500">
+                  <div v-else-if="filteredEpisodes.length === 0" class="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200 text-gray-500">
                     <i class="fas fa-folder-open text-4xl mb-4 opacity-20"></i>
-                    <p>暂无剧集信息</p>
+                    <p>暂无符合条件的剧集</p>
                   </div>
                   <div 
                     v-else
-                    v-for="(episode, index) in episodes" 
+                    v-for="(episode, index) in filteredEpisodes" 
                     :key="index"
                     class="flex items-center justify-between p-4 bg-white border border-gray-100 rounded-xl hover:border-blue-200 hover:shadow-md transition-all group"
                   >
@@ -143,12 +151,65 @@
         <p class="text-xl text-gray-600">未找到番剧信息</p>
         <button @click="router.push('/')" class="mt-6 text-blue-500 hover:underline">返回首页</button>
       </div>
+
+      <!-- Filter Modal -->
+      <div v-if="showFilterModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+          <div class="flex justify-between items-center mb-6">
+            <h3 class="text-xl font-bold text-gray-800">设置过滤条件</h3>
+            <button @click="closeFilterModal" class="text-gray-500 hover:text-gray-700">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          
+          <div class="mb-4">
+            <label class="block text-gray-700 text-sm font-bold mb-2">
+              必须包含 (逗号分隔)
+            </label>
+            <input 
+              v-model="tempInclude"
+              type="text"
+              class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="例如: 1080p, AVC"
+            />
+            <p class="text-xs text-gray-500 mt-1">标题必须包含这些关键词中的每一个。</p>
+          </div>
+          
+          <div class="mb-6">
+            <label class="block text-gray-700 text-sm font-bold mb-2">
+              必须排除 (逗号分隔)
+            </label>
+            <input 
+              v-model="tempExclude"
+              type="text"
+              class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="例如: 720p, MP4"
+            />
+            <p class="text-xs text-gray-500 mt-1">标题如果包含任一关键词将被排除。</p>
+          </div>
+          
+          <div class="flex justify-end space-x-3">
+            <button 
+              @click="closeFilterModal"
+              class="!rounded-button whitespace-nowrap px-4 py-2 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 transition-colors"
+            >
+              取消
+            </button>
+            <button 
+              @click="saveFilters"
+              class="!rounded-button whitespace-nowrap px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors shadow-sm"
+            >
+              保存并应用
+            </button>
+          </div>
+        </div>
+      </div>
     </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { apiClient } from '../api/client';
 import type { Anime, Episode } from '../types/anime';
@@ -163,6 +224,63 @@ const episodes = ref<Episode[]>([]);
 const rssLink = ref<string>('');
 const loading = ref(true);
 const fetchingEpisodes = ref(false);
+
+// Filter related
+const includeKeywords = ref('');
+const excludeKeywords = ref('');
+const showFilterModal = ref(false);
+const tempInclude = ref('');
+const tempExclude = ref('');
+
+const filteredEpisodes = computed(() => {
+  if (!episodes.value.length) return [];
+  
+  return episodes.value.filter(ep => {
+    const title = ep.title.toLowerCase();
+
+    // Check include (AND logic: must contain all keywords)
+    if (includeKeywords.value) {
+      const includes = includeKeywords.value.split(/[,，|]/).map(k => k.trim()).filter(k => k);
+      if (includes.length > 0) {
+        const hasAll = includes.every(k => title.includes(k.toLowerCase()));
+        if (!hasAll) return false;
+      }
+    }
+
+    // Check exclude (OR logic: if contains any, exclude)
+    if (excludeKeywords.value) {
+      const excludes = excludeKeywords.value.split(/[,，|]/).map(k => k.trim()).filter(k => k);
+      if (excludes.length > 0) {
+        const hasAny = excludes.some(k => title.includes(k.toLowerCase()));
+        if (hasAny) return false;
+      }
+    }
+
+    return true;
+  });
+});
+
+const openFilterModal = () => {
+  tempInclude.value = includeKeywords.value;
+  tempExclude.value = excludeKeywords.value;
+  showFilterModal.value = true;
+};
+
+const closeFilterModal = () => {
+  showFilterModal.value = false;
+};
+
+const saveFilters = async () => {
+  try {
+    await apiClient.updateAnimeFilters(bangumiId, tempInclude.value, tempExclude.value);
+    includeKeywords.value = tempInclude.value;
+    excludeKeywords.value = tempExclude.value;
+    showFilterModal.value = false;
+  } catch (err) {
+    console.error('Failed to save filters:', err);
+    alert('保存过滤条件失败: ' + err);
+  }
+};
 
 const parseEpisodeNumber = (title: string): number => {
   const match = title.match(/★(\d+)★/) || title.match(/\[(\d+)\]/) || title.match(/\s(\d+)\s/) || title.match(/第(\d+)[话集]/);
@@ -191,6 +309,8 @@ const fetchEpisodes = async () => {
   try {
     const result = await apiClient.getBangumiRSSContent(bangumiId);
     rssLink.value = result.rssLink;
+    if (result.include_keywords) includeKeywords.value = result.include_keywords;
+    if (result.exclude_keywords) excludeKeywords.value = result.exclude_keywords;
     const xmlText = result.content;
     const parser = new DOMParser();
     const xmlDoc = parser.parseFromString(xmlText, "text/xml");
@@ -237,7 +357,7 @@ const fetchEpisodes = async () => {
       });
     });
     
-    // 获取真实下载状态
+    // 获取下载状态
     try {
       const links = newEpisodes.map(e => e.link).filter(l => l);
       if (links.length > 0) {
