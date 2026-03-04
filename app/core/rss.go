@@ -2,11 +2,11 @@ package core
 
 import (
 	"anime-rss-downloader/app/models"
-	"fmt"
-	"github.com/mmcdole/gofeed"
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/mmcdole/gofeed"
 )
 
 type RSSService struct {
@@ -44,7 +44,34 @@ func (s *RSSService) Fetch(url string) (*models.Anime, []models.Episode, error) 
 		} else if item.UpdatedParsed != nil {
 			pubDate = *item.UpdatedParsed
 		} else {
-			fmt.Printf("[RSSService] Warning: No valid pubDate for item '%s', using current time\n", item.Title)
+			// 尝试解析 torrent 扩展中的 pubDate
+			// 结构: <torrent><pubDate>2006-01-02T15:04:05</pubDate></torrent>
+			// 1. 检查默认命名空间或无命名空间
+			if exts, ok := item.Extensions[""]; ok {
+				if torrents, ok := exts["torrent"]; ok && len(torrents) > 0 {
+					if pubDates, ok := torrents[0].Children["pubDate"]; ok && len(pubDates) > 0 {
+						if parsed, err := time.Parse("2006-01-02T15:04:05", pubDates[0].Value); err == nil {
+							pubDate = parsed
+						}
+					}
+				}
+			}
+			// 2. 检查 torrent 命名空间 (例如 xmlns:torrent="...")
+			if pubDate.IsZero() {
+				if exts, ok := item.Extensions["torrent"]; ok {
+					if torrents, ok := exts["torrent"]; ok && len(torrents) > 0 {
+						if pubDates, ok := torrents[0].Children["pubDate"]; ok && len(pubDates) > 0 {
+							if parsed, err := time.Parse("2006-01-02T15:04:05", pubDates[0].Value); err == nil {
+								pubDate = parsed
+							}
+						}
+					}
+				}
+			}
+		}
+
+		if pubDate.IsZero() {
+			// fmt.Printf("[RSSService] Warning: No valid pubDate for item '%s', using current time\n", item.Title)
 			pubDate = time.Now()
 		}
 
@@ -64,7 +91,7 @@ func (s *RSSService) FetchRaw(url string) (string, error) {
 		return "", err
 	}
 	defer resp.Body.Close()
-	
+
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return "", err

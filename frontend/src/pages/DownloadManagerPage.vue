@@ -7,25 +7,49 @@
 
       <div class="flex gap-6 items-start">
         <!-- Sidebar -->
-        <aside class="w-64 bg-white rounded-lg shadow p-4 sticky top-4 flex-shrink-0">
-          <h2 class="font-bold mb-4 text-gray-700 px-3">分类</h2>
+        <aside class="w-64 bg-white rounded-lg shadow p-4 sticky top-4 flex-shrink-0 h-fit overflow-y-auto max-h-[calc(100vh-8rem)]">
+          <!-- Status Filter -->
+          <h2 class="font-bold mb-2 text-gray-700 px-3">状态</h2>
+          <ul class="space-y-1 mb-6">
+            <li
+              v-for="status in statusOptions"
+              :key="status.id"
+              class="cursor-pointer px-3 py-2 rounded transition-colors flex justify-between items-center"
+              :class="selectedStatus === status.id ? 'bg-blue-100 text-blue-700 font-medium' : 'hover:bg-gray-100 text-gray-600'"
+              @click="selectedStatus = status.id"
+            >
+              <span>{{ status.name }}</span>
+              <span class="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full" :class="selectedStatus === status.id ? 'bg-blue-200 text-blue-800' : ''">
+                {{ getStatusCount(status.id) }}
+              </span>
+            </li>
+          </ul>
+
+          <!-- Category Filter -->
+          <h2 class="font-bold mb-2 text-gray-700 px-3">番剧</h2>
           <ul class="space-y-1">
             <li
-              class="cursor-pointer px-3 py-2 rounded transition-colors"
+              class="cursor-pointer px-3 py-2 rounded transition-colors flex justify-between items-center"
               :class="selectedCategory === 'all' ? 'bg-blue-100 text-blue-700 font-medium' : 'hover:bg-gray-100 text-gray-600'"
               @click="selectedCategory = 'all'"
             >
-              全部
+              <span>全部</span>
+              <span class="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full" :class="selectedCategory === 'all' ? 'bg-blue-200 text-blue-800' : ''">
+                {{ downloads.length }}
+              </span>
             </li>
             <li
               v-for="cat in categories"
               :key="cat.id"
-              class="cursor-pointer px-3 py-2 rounded transition-colors truncate"
+              class="cursor-pointer px-3 py-2 rounded transition-colors truncate flex justify-between items-center"
               :class="selectedCategory === cat.id ? 'bg-blue-100 text-blue-700 font-medium' : 'hover:bg-gray-100 text-gray-600'"
               @click="selectedCategory = cat.id"
               :title="cat.name"
             >
-              {{ cat.name }}
+              <span class="truncate mr-2">{{ cat.name }}</span>
+              <span class="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full flex-shrink-0" :class="selectedCategory === cat.id ? 'bg-blue-200 text-blue-800' : ''">
+                {{ cat.count }}
+              </span>
             </li>
           </ul>
         </aside>
@@ -156,6 +180,29 @@ const showAddModal = ref(false);
 let timer: number | null = null;
 const tableContainer = ref<HTMLElement | null>(null);
 
+// Status logic
+const selectedStatus = ref('all');
+const statusOptions = [
+  { id: 'all', name: '全部' },
+  { id: 'downloading', name: '下载中' },
+  { id: 'completed', name: '已下载' },
+  { id: 'paused', name: '已暂停' },
+];
+
+const getStatusCount = (statusId: string) => {
+  if (statusId === 'all') return downloads.value.length;
+  if (statusId === 'downloading') {
+    return downloads.value.filter(d => d.state === 'downloading' || d.state === 'metadata').length;
+  }
+  if (statusId === 'completed') {
+    return downloads.value.filter(d => d.state === 'completed' || d.state === 'seeding').length;
+  }
+  if (statusId === 'paused') {
+    return downloads.value.filter(d => d.state === 'paused').length;
+  }
+  return 0;
+};
+
 // Category logic
 const selectedCategory = ref('all');
 const categoryTitles = ref<Record<string, string>>({});
@@ -192,15 +239,29 @@ watch(downloads, async (newDownloads) => {
 }, { deep: true });
 
 const categories = computed(() => {
-  const ids = new Set<string>();
+  const categoryStats = new Map<string, number>();
+  
   downloads.value.forEach(d => {
     const id = getBangumiIdFromLink(d.rssLink);
-    if (id) ids.add(id);
+    if (id) {
+      let time = new Date(d.createdAt).getTime();
+      if (isNaN(time)) time = 0;
+      const currentMin = categoryStats.get(id);
+      if (currentMin === undefined || time < currentMin) {
+        categoryStats.set(id, time);
+      }
+    }
   });
   
-  return Array.from(ids).map(id => ({
+  // Sort ids based on earliest creation time (ascending: early to late)
+  const sortedIds = Array.from(categoryStats.keys()).sort((a, b) => {
+    return (categoryStats.get(b) || 0) - (categoryStats.get(a) || 0);
+  });
+  
+  return sortedIds.map(id => ({
     id,
-    name: categoryTitles.value[id] || `加载中 (${id})...`
+    name: categoryTitles.value[id] || `加载中 (${id})...`,
+    count: downloads.value.filter(d => getBangumiIdFromLink(d.rssLink) === id).length
   }));
 });
 
@@ -219,12 +280,27 @@ const columns = ref([
   { label: '操作', width: 15, key: undefined, sortable: false },
 ]);
 
-// Filtered downloads based on category
+// Filtered downloads based on category and status
 const filteredDownloads = computed(() => {
-  if (selectedCategory.value === 'all') {
-    return downloads.value;
+  let result = downloads.value;
+
+  // Filter by Category
+  if (selectedCategory.value !== 'all') {
+    result = result.filter(d => getBangumiIdFromLink(d.rssLink) === selectedCategory.value);
   }
-  return downloads.value.filter(d => getBangumiIdFromLink(d.rssLink) === selectedCategory.value);
+
+  // Filter by Status
+  if (selectedStatus.value !== 'all') {
+    if (selectedStatus.value === 'downloading') {
+       result = result.filter(d => d.state === 'downloading' || d.state === 'metadata');
+    } else if (selectedStatus.value === 'completed') {
+       result = result.filter(d => d.state === 'completed' || d.state === 'seeding');
+    } else if (selectedStatus.value === 'paused') {
+       result = result.filter(d => d.state === 'paused');
+    }
+  }
+
+  return result;
 });
 
 // Computed sorted downloads
