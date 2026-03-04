@@ -63,6 +63,7 @@ export interface RSSContent {
   content: string;
   include_keywords?: string;
   exclude_keywords?: string;
+  is_auto_download: boolean;
 }
 
 export interface DownloadInfo {

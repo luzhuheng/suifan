@@ -2,9 +2,11 @@ package core
 
 import (
 	"anime-rss-downloader/app/models"
+	"fmt"
 	"github.com/mmcdole/gofeed"
 	"io"
 	"net/http"
+	"time"
 )
 
 type RSSService struct {
@@ -36,11 +38,19 @@ func (s *RSSService) Fetch(url string) (*models.Anime, []models.Episode, error) 
 			link = item.Enclosures[0].URL
 		}
 
-		pubDate := *item.PublishedParsed
-		
+		var pubDate time.Time
+		if item.PublishedParsed != nil {
+			pubDate = *item.PublishedParsed
+		} else if item.UpdatedParsed != nil {
+			pubDate = *item.UpdatedParsed
+		} else {
+			fmt.Printf("[RSSService] Warning: No valid pubDate for item '%s', using current time\n", item.Title)
+			pubDate = time.Now()
+		}
+
 		episodes = append(episodes, models.Episode{
 			Title:   item.Title,
-			Link:    link, 
+			Link:    link,
 			PubDate: pubDate,
 		})
 	}

@@ -50,6 +50,17 @@ func NewServer(app *api.App) http.Handler {
 	// Web: POST /api/download/limit
 	mux.HandleFunc("/api/download/limit", enableCors(handler.SetSpeedLimit))
 
+	// Web: POST /api/download/auto
+	mux.HandleFunc("/api/download/auto", enableCors(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			handler.AddAutoDownloadTask(w, r)
+		} else if r.Method == http.MethodDelete {
+			handler.RemoveAutoDownloadTask(w, r)
+		} else {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		}
+	}))
+
 	return mux
 }
 

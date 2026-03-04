@@ -297,3 +297,53 @@ func (h *Handler) SetSpeedLimit(w http.ResponseWriter, r *http.Request) {
 	result := h.app.SetDownloadSpeedLimit(payload.LimitKB)
 	w.Write([]byte(result))
 }
+
+// AddAutoDownloadTask 添加自动下载任务
+// POST /api/download/auto
+func (h *Handler) AddAutoDownloadTask(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var payload struct {
+		RSSLink string `json:"rssLink"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	if payload.RSSLink == "" {
+		http.Error(w, "rssLink is required", http.StatusBadRequest)
+		return
+	}
+
+	result := h.app.AddAutoDownloadTask(payload.RSSLink)
+	w.Write([]byte(result))
+}
+
+// RemoveAutoDownloadTask 删除自动下载任务
+// DELETE /api/download/auto
+func (h *Handler) RemoveAutoDownloadTask(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodDelete {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var payload struct {
+		RSSLink string `json:"rssLink"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	if payload.RSSLink == "" {
+		http.Error(w, "rssLink is required", http.StatusBadRequest)
+		return
+	}
+
+	result := h.app.RemoveAutoDownloadTask(payload.RSSLink)
+	w.Write([]byte(result))
+}

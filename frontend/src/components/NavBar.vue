@@ -11,9 +11,6 @@
       <router-link to="/downloads" class="text-gray-600 hover:text-blue-500 transition-colors duration-200 flex items-center">
         <i class="fas fa-download mr-1"></i> 下载管理
       </router-link>
-      <button class="text-gray-600 hover:text-blue-500 transition-colors duration-200">
-        <i class="fas fa-history mr-1"></i> 历史记录
-      </button>
       <router-link to="/settings" class="text-gray-600 hover:text-blue-500 transition-colors duration-200 flex items-center">
         <i class="fas fa-cog mr-1"></i> 设置
       </router-link>

@@ -21,6 +21,7 @@ type AnimeInfo struct {
 	PosterURL       string `json:"poster_url"`       // 海报链接
 	IncludeKeywords string `json:"include_keywords"` // 必须包含的关键词
 	ExcludeKeywords string `json:"exclude_keywords"` // 必须排除的关键词
+	IsAutoDownload  bool   `json:"is_auto_download"` // 是否开启自动下载
 }
 
 // RSSContent 包含 RSS 链接和内容
@@ -29,4 +30,5 @@ type RSSContent struct {
 	Content         string `json:"content"`
 	IncludeKeywords string `json:"include_keywords"` // 必须包含的关键词
 	ExcludeKeywords string `json:"exclude_keywords"` // 必须排除的关键词
+	IsAutoDownload  bool   `json:"is_auto_download"` // 是否开启自动下载
 }

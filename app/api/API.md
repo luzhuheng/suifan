@@ -51,8 +51,12 @@ interface AnimeInfo {
 
 ### RSS (RSS 订阅链接)
 ```typescript
-interface RSS {
-  link: string; // RSS 链接
+interface RSSContent {
+  rssLink: string;
+  content: string;
+  include_keywords?: string;
+  exclude_keywords?: string;
+  is_auto_download: boolean; // 是否已开启自动下载
 }
 ```
 
@@ -137,6 +141,18 @@ interface Config {
 *   **Web API**: `POST /api/config`
     *   Body: `{ "download_path": "D:\\AnimeDownload" }`
 
+#### 5. 添加自动下载任务
+*   **功能**: 添加一个 RSS 链接作为自动下载任务。后端会每小时检查更新并根据过滤条件自动添加下载。
+*   **Wails**: `App.AddAutoDownloadTask(rssLink: string) -> Promise<string>`
+*   **Web API**: `POST /api/download/auto`
+    *   Body: `{ "rssLink": "/Bangumi?bangumiId=3870&subgroupid=1236" }`
+
+#### 6. 删除自动下载任务
+*   **功能**: 删除一个自动下载任务。
+*   **Wails**: `App.RemoveAutoDownloadTask(rssLink: string) -> Promise<string>`
+*   **Web API**: `DELETE /api/download/auto`
+    *   Body: `{ "rssLink": "/Bangumi?bangumiId=3870&subgroupid=1236" }`
+
 ### C. 下载管理 (Download)
 
 #### 1. 开始下载
@@ -185,3 +201,9 @@ interface Config {
 *   **Wails**: `App.SetDownloadSpeedLimit(limitKB: number) -> Promise<string>`
 *   **Web API**: `POST /api/download/limit`
     *   Body: `{ "limitKB": 1024 }`
+
+#### 5. 添加自动下载任务
+*   **功能**: 添加一个 RSS 链接作为自动下载任务。后端会每小时检查更新并根据过滤条件自动添加下载。
+*   **Wails**: `App.AddAutoDownloadTask(rssLink: string) -> Promise<string>`
+*   **Web API**: `POST /api/download/auto`
+    *   Body: `{ "rssLink": "/Bangumi?bangumiId=3870&subgroupid=1236" }`

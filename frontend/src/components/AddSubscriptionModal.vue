@@ -1,7 +1,7 @@
 <template>
   <div 
     v-if="show" 
-    class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+    class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
   >
     <div class="bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
       <div class="flex justify-between items-center mb-4">
@@ -19,16 +19,7 @@
           <input 
             v-model="rssUrl"
             type="text" 
-            placeholder="请输入 RSS 订阅链接"
-            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">动漫标题 (可选)</label>
-          <input 
-            v-model="animeTitle"
-            type="text" 
-            placeholder="留空则自动获取"
+            placeholder="请输入Mikan的 RSS 订阅链接"
             class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>

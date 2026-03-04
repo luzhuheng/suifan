@@ -12,6 +12,8 @@ declare global {
           GetAnimeInfo(bangumiId: string): Promise<AnimeInfo>;
           GetConfig(): Promise<Config>;
           SaveConfig(config: Config): Promise<string>;
+          AddAutoDownloadTask(rssLink: string): Promise<string>;
+          RemoveAutoDownloadTask(rssLink: string): Promise<string>;
           GetBangumiRSSContent(bangumiId: string): Promise<RSSContent>;
           GetRSSDetails(url: string): Promise<RSSDetailsResponse>;
           FetchRSS(url: string): Promise<string>;
@@ -148,6 +150,64 @@ export class ApiClient {
         throw new Error(`Failed to fetch RSS links: ${response.status}`);
       }
       return response.json();
+    }
+  }
+
+  /**
+   * 添加自动下载任务
+   * Wails: App.AddAutoDownloadTask(rssLink: string)
+   * Web: POST /api/download/auto
+   */
+  async addAutoDownloadTask(rssLink: string): Promise<string> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.AddAutoDownloadTask(rssLink);
+      } catch (err) {
+        console.error('Wails AddAutoDownloadTask error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/download/auto`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rssLink }),
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to add auto download task: ${response.status} ${errorText}`);
+      }
+      
+      return response.text();
+    }
+  }
+
+  /**
+   * 删除自动下载任务
+   * Wails: App.RemoveAutoDownloadTask(rssLink: string)
+   * Web: DELETE /api/download/auto
+   */
+  async removeAutoDownloadTask(rssLink: string): Promise<string> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.RemoveAutoDownloadTask(rssLink);
+      } catch (err) {
+        console.error('Wails RemoveAutoDownloadTask error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/download/auto`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rssLink }),
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to remove auto download task: ${response.status} ${errorText}`);
+      }
+      
+      return response.text();
     }
   }
 

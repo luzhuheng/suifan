@@ -20,6 +20,7 @@ type App struct {
 	downloadManager *core.DownloadManager
 	bangumiService  *core.BangumiService
 	configService   *core.ConfigService
+	autoDownloader  *core.AutoDownloader
 }
 
 // NewApp 创建一个新的 App 应用程序结构体
@@ -57,6 +58,8 @@ func (a *App) Startup(ctx context.Context) {
 	}
 	a.bangumiService = core.NewBangumiService(db)
 	a.downloadManager.Init(db)
+	a.autoDownloader = core.NewAutoDownloader(db, a.downloadManager)
+	a.autoDownloader.Start()
 }
 
 // DownloadEpisode 开始下载
@@ -134,11 +137,18 @@ func (a *App) GetBangumiRSSContent(bangumiId string) (*models.RSSContent, error)
 		exclude = info.ExcludeKeywords
 	}
 
+	// 检查是否已添加到自动下载
+	isAutoDownload := false
+	if a.autoDownloader != nil {
+		isAutoDownload = a.autoDownloader.HasTask(rssLink)
+	}
+
 	return &models.RSSContent{
 		RSSLink:         rssLink,
 		Content:         content,
 		IncludeKeywords: include,
 		ExcludeKeywords: exclude,
+		IsAutoDownload:  isAutoDownload,
 	}, nil
 }
 
@@ -207,6 +217,31 @@ func (a *App) SetDownloadSpeedLimit(limitKB int64) string {
 	limit := limitKB * 1024
 	a.downloadManager.SetGlobalSpeedLimit(limit)
 	return fmt.Sprintf("Speed limit set to %d KB/s", limitKB)
+}
+
+// AddAutoDownloadTask 添加自动下载任务
+func (a *App) AddAutoDownloadTask(rssLink string) string {
+	if a.autoDownloader == nil {
+		return "Error: 服务未初始化"
+	}
+	err := a.autoDownloader.AddTask(rssLink)
+	if err != nil {
+		return "Error: " + err.Error()
+	}
+	return "Success"
+}
+
+// RemoveAutoDownloadTask 删除自动下载任务
+func (a *App) RemoveAutoDownloadTask(rssLink string) string {
+	if a.autoDownloader == nil {
+		return "Error: 服务未初始化"
+	}
+	err := a.autoDownloader.RemoveTask(rssLink)
+	if err != nil {
+
+		return "Error: " + err.Error()
+	}
+	return "Success"
 }
 
 // GetConfig 返回当前配置
