@@ -3,8 +3,6 @@
     <NavBar @open-add-modal="showAddModal = true" />
 
     <main class="container mx-auto px-4 py-8">
-      <h1 class="text-2xl font-bold mb-6 text-gray-800">下载管理</h1>
-
       <div class="flex gap-6 items-start">
         <!-- Sidebar -->
         <aside class="w-64 bg-white rounded-lg shadow p-4 sticky top-4 flex-shrink-0 h-fit overflow-y-auto max-h-[calc(100vh-8rem)]">

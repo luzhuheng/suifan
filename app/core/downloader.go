@@ -38,7 +38,8 @@ type downloadTask struct {
 	lastBytes int64
 	speed     int64
 	isPaused  bool
-	metadata  models.DownloadTask // Cache DB model
+	metadata  models.DownloadTask  // Cache DB model
+	lastSync  *models.DownloadTask // Cache last synced state
 }
 
 type DownloadManager struct {
@@ -171,10 +172,29 @@ func (dm *DownloadManager) monitor() {
 			if dm.db == nil {
 				continue
 			}
-			// Update DB
+
+			// 1. Snapshot tasks to avoid holding lock during DB update
 			dm.mu.RLock()
-			for infoHash, task := range dm.tasks {
+			type updateItem struct {
+				infoHash string
+				task     *downloadTask
+			}
+			var updates []updateItem
+			for hash, task := range dm.tasks {
+				updates = append(updates, updateItem{infoHash: hash, task: task})
+			}
+			dm.mu.RUnlock()
+
+			// 2. Process updates outside the lock
+			for _, item := range updates {
+				task := item.task
+				infoHash := item.infoHash
 				t := task.t
+
+				if t == nil {
+					continue
+				}
+
 				completed := t.BytesCompleted()
 				total := t.Length()
 				progress := 0.0
@@ -191,8 +211,18 @@ func (dm *DownloadManager) monitor() {
 					state = "paused"
 				}
 
+				// Check if update is needed (compare with last synced state)
+				if task.lastSync != nil &&
+					task.lastSync.Status == state &&
+					task.lastSync.Downloaded == completed &&
+					task.lastSync.TotalSize == total &&
+					task.lastSync.Speed == task.speed &&
+					task.lastSync.Name == t.Name() {
+					continue
+				}
+
 				// Update DB
-				dm.db.Model(&models.DownloadTask{}).Where("info_hash = ?", infoHash).Updates(map[string]interface{}{
+				err := dm.db.Model(&models.DownloadTask{}).Where("info_hash = ?", infoHash).Updates(map[string]interface{}{
 					"status":      state,
 					"progress":    progress,
 					"downloaded":  completed,
@@ -200,9 +230,21 @@ func (dm *DownloadManager) monitor() {
 					"speed":       task.speed,
 					"name":        t.Name(),
 					"upload_size": 0, // Not implementing upload yet as NoUpload is true
-				})
+				}).Error
+
+				if err == nil {
+					// Update cache
+					task.lastSync = &models.DownloadTask{
+						Status:     state,
+						Progress:   progress,
+						Downloaded: completed,
+						TotalSize:  total,
+						Speed:      task.speed,
+						Name:       t.Name(),
+						UploadSize: 0,
+					}
+				}
 			}
-			dm.mu.RUnlock()
 		}
 	}
 }
