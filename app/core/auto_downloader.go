@@ -90,7 +90,19 @@ func (ad *AutoDownloader) AddTask(rssLink string) error {
 		return fmt.Errorf("task already exists")
 	}
 
-	return ad.db.Create(&task).Error
+	if err := ad.db.Create(&task).Error; err != nil {
+		return err
+	}
+
+	// Trigger immediate check for the new task
+	go func() {
+		fmt.Printf("[AutoDownloader] Triggering immediate check for new task: %s\n", rssLink)
+		// Ensure task has IsActive set if processTask relies on it (though currently it doesn't seems to)
+		task.IsActive = true
+		ad.processTask(task)
+	}()
+
+	return nil
 }
 
 // HasTask checks if an auto download task exists
