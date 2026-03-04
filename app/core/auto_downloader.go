@@ -181,7 +181,7 @@ func (ad *AutoDownloader) processTask(task models.AutoDownloadTask) {
 		// Add to downloader
 		fmt.Printf("[AutoDownloader] Adding new download: %s\n", ep.Title)
 		// Use RSSLink as the source reference
-		err := ad.downloadManager.AddDownload(ep.Link, task.RSSLink)
+		err := ad.downloadManager.AddDownload(ep.Link, task.RSSLink, animeInfo.Title)
 		if err != nil {
 			fmt.Printf("[AutoDownloader] Failed to add download %s: %v\n", ep.Title, err)
 		}

@@ -157,9 +157,9 @@ interface Config {
 
 #### 1. 开始下载
 *   **功能**: 添加磁力链接到下载队列。
-*   **Wails**: `App.DownloadEpisode(link: string, rssLink: string) -> Promise<string>`
+*   **Wails**: `App.DownloadEpisode(link: string, rssLink: string, animeTitle: string, episodeTitle: string) -> Promise<string>`
 *   **Web API**: `POST /api/download`
-    *   Body: `{ "link": "magnet:?xt=urn:btih:...", "rssLink": "https://mikanani.me/..." }`
+    *   Body: `{ "link": "magnet:?xt=urn:btih:...", "rssLink": "https://mikanani.me/...", "animeTitle": "Anime Name", "episodeTitle": "Episode 01" }`
 
 #### 2. 获取下载列表
 *   **功能**: 获取所有下载任务的状态。

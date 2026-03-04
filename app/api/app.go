@@ -63,8 +63,8 @@ func (a *App) Startup(ctx context.Context) {
 }
 
 // DownloadEpisode 开始下载
-func (a *App) DownloadEpisode(link string, rssLink string) string {
-	err := a.downloadManager.AddDownload(link, rssLink)
+func (a *App) DownloadEpisode(link, rssLink, animeTitle, episodeTitle string) string {
+	err := a.downloadManager.AddDownload(link, rssLink, animeTitle)
 	if err != nil {
 		return "Error: " + err.Error()
 	}

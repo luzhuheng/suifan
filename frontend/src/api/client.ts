@@ -361,13 +361,13 @@ export class ApiClient {
 
   /**
    * 下载剧集
-   * Wails: App.DownloadEpisode(link: string, rssLink: string)
+   * Wails: App.DownloadEpisode(link: string, rssLink: string, animeTitle: string, episodeTitle: string)
    * Web: POST /api/download
    */
-  async downloadEpisode(link: string, rssLink: string): Promise<string> {
+  async downloadEpisode(link: string, rssLink: string, animeTitle: string, episodeTitle: string): Promise<string> {
     if (this.isWails) {
       try {
-        return await window.go!.api!.App!.DownloadEpisode(link, rssLink);
+        return await window.go!.api!.App!.DownloadEpisode(link, rssLink, animeTitle, episodeTitle);
       } catch (err) {
         console.error('Wails DownloadEpisode error:', err);
         throw err;
@@ -376,7 +376,7 @@ export class ApiClient {
       const response = await fetch(`${this.baseUrl}/download`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ link, rssLink }),
+        body: JSON.stringify({ link, rssLink, animeTitle, episodeTitle }),
       });
       
       if (!response.ok) {

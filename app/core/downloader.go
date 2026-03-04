@@ -6,11 +6,14 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/anacrolix/torrent"
+	"github.com/anacrolix/torrent/metainfo"
+	"github.com/anacrolix/torrent/storage"
 	"golang.org/x/time/rate"
 	"gorm.io/gorm"
 )
@@ -204,18 +207,22 @@ func (dm *DownloadManager) monitor() {
 	}
 }
 
-func (dm *DownloadManager) AddDownload(magnetLink string, rssLink string) error {
-	// 如果不是 magnet 链接，尝试从 .torrent 文件路径添加
-	// 这里简化处理，假设传入的是 magnet 链接或 .torrent URL
-
-	var t *torrent.Torrent
+func (dm *DownloadManager) AddDownload(magnetLink, rssLink, animeTitle string) error {
+	var spec *torrent.TorrentSpec
 	var err error
 
-	// 简单的判断
-	if len(magnetLink) > 4 && magnetLink[:4] == "http" {
+	// Determine save directory
+	saveDir := dm.dataDir
+	if animeTitle != "" {
+		safeTitle := sanitizePath(animeTitle)
+		saveDir = filepath.Join(dm.dataDir, safeTitle)
+	}
+
+	// Determine if it is a HTTP URL or Magnet Link
+	if strings.HasPrefix(magnetLink, "http") {
 		fmt.Printf("[Downloader] Adding torrent from URL: %s\n", magnetLink)
 
-		// 下载 torrent 文件
+		// Download torrent file
 		resp, err := http.Get(magnetLink)
 		if err != nil {
 			fmt.Printf("[Downloader] Failed to fetch torrent from URL: %v\n", err)
@@ -228,7 +235,7 @@ func (dm *DownloadManager) AddDownload(magnetLink string, rssLink string) error 
 			return fmt.Errorf("failed to fetch torrent: status code %d", resp.StatusCode)
 		}
 
-		// 创建临时文件
+		// Create temp file
 		tmpFile, err := os.CreateTemp("", "suifan-*.torrent")
 		if err != nil {
 			fmt.Printf("[Downloader] Failed to create temp file: %v\n", err)
@@ -236,7 +243,7 @@ func (dm *DownloadManager) AddDownload(magnetLink string, rssLink string) error 
 		}
 		defer os.Remove(tmpFile.Name()) // Clean up
 
-		// 将内容写入临时文件
+		// Write content to temp file
 		_, err = io.Copy(tmpFile, resp.Body)
 		if err != nil {
 			tmpFile.Close()
@@ -245,15 +252,31 @@ func (dm *DownloadManager) AddDownload(magnetLink string, rssLink string) error 
 		}
 		tmpFile.Close()
 
-		// 从文件添加下载
-		t, err = dm.client.AddTorrentFromFile(tmpFile.Name())
+		// Load metainfo from file
+		mi, err := metainfo.LoadFromFile(tmpFile.Name())
+		if err != nil {
+			return fmt.Errorf("failed to load metainfo: %v", err)
+		}
+		spec = torrent.TorrentSpecFromMetaInfo(mi)
 	} else {
+		// Assume Magnet Link
 		fmt.Printf("[Downloader] Adding magnet link: %s\n", magnetLink)
-		t, err = dm.client.AddMagnet(magnetLink)
+		spec, err = torrent.TorrentSpecFromMagnetUri(magnetLink)
+		if err != nil {
+			// Fallback: Try to treat as magnet link if it looks like an infohash or just try anyway
+			// But for now, just return error
+			fmt.Printf("[Downloader] Failed to parse magnet link: %v\n", err)
+			return err
+		}
 	}
 
+	// Set custom storage path
+	spec.Storage = storage.NewFile(saveDir)
+
+	// Add to client
+	t, _, err := dm.client.AddTorrentSpec(spec)
 	if err != nil {
-		fmt.Printf("[Downloader] Failed to add magnet: %v\n", err)
+		fmt.Printf("[Downloader] Failed to add torrent: %v\n", err)
 		return err
 	}
 
@@ -271,7 +294,7 @@ func (dm *DownloadManager) AddDownload(magnetLink string, rssLink string) error 
 				InfoHash:   infoHash,
 				MagnetLink: magnetLink,
 				Status:     "metadata",
-				SavePath:   dm.dataDir,
+				SavePath:   saveDir,  // Use calculated saveDir
 				Name:       infoHash, // Default name
 				RSSLink:    rssLink,
 			}
@@ -286,6 +309,7 @@ func (dm *DownloadManager) AddDownload(magnetLink string, rssLink string) error 
 			InfoHash:   infoHash,
 			MagnetLink: magnetLink,
 			RSSLink:    rssLink,
+			SavePath:   saveDir,
 		}
 	}
 
@@ -327,6 +351,14 @@ func (dm *DownloadManager) AddDownload(magnetLink string, rssLink string) error 
 	}()
 
 	return nil
+}
+
+func sanitizePath(name string) string {
+	invalid := []string{"<", ">", ":", "\"", "/", "\\", "|", "?", "*"}
+	for _, char := range invalid {
+		name = strings.ReplaceAll(name, char, "_")
+	}
+	return strings.TrimSpace(name)
 }
 
 // GetTasksStatus 批量获取任务状态

@@ -205,15 +205,17 @@ func (h *Handler) DownloadEpisode(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var payload struct {
-		Link    string `json:"link"`
-		RSSLink string `json:"rssLink"`
+		Link         string `json:"link"`
+		RSSLink      string `json:"rssLink"`
+		AnimeTitle   string `json:"animeTitle"`
+		EpisodeTitle string `json:"episodeTitle"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
 
-	result := h.app.DownloadEpisode(payload.Link, payload.RSSLink)
+	result := h.app.DownloadEpisode(payload.Link, payload.RSSLink, payload.AnimeTitle, payload.EpisodeTitle)
 	w.Write([]byte(result))
 }
 

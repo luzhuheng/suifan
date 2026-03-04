@@ -409,9 +409,14 @@ const downloadEpisode = async (episode: Episode) => {
     return;
   }
 
+  if (!anime.value) {
+    console.error('Anime info not available');
+    return;
+  }
+
   try {
     episode.status = 'Downloading';
-    await apiClient.downloadEpisode(episode.link, rssLink.value);
+    await apiClient.downloadEpisode(episode.link, rssLink.value, anime.value.title, episode.title);
     console.log('Download started for:', episode.title);
   } catch (error) {
     console.error('Failed to start download:', error);
