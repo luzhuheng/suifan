@@ -57,9 +57,24 @@ func NewDownloadManager(dataDir string) *DownloadManager {
 	if dataDir == "" {
 		dataDir = "downloads"
 	}
-	cfg.DataDir = dataDir // 下载目录
-	cfg.NoUpload = true   // 默认不上传
-	cfg.ListenPort = 0    // 使用随机端口，避免冲突
+
+	// Set client data dir (for .torrent.bolt.db) to ~/.suifan
+	homeDir, err := os.UserHomeDir()
+	if err == nil {
+		appDir := filepath.Join(homeDir, ".suifan")
+		if err := os.MkdirAll(appDir, 0755); err == nil {
+			cfg.DataDir = appDir
+		} else {
+			fmt.Printf("[Downloader] Error creating app dir: %v. Using download dir for DB.\n", err)
+			cfg.DataDir = dataDir
+		}
+	} else {
+		fmt.Printf("[Downloader] Error getting user home dir: %v. Using download dir for DB.\n", err)
+		cfg.DataDir = dataDir
+	}
+
+	cfg.NoUpload = true // 默认不上传
+	cfg.ListenPort = 0  // 使用随机端口，避免冲突
 
 	// 初始化下载限速器 (默认无限制)
 	// Burst 设置为 1MB，避免过小的 burst 导致吞吐量受限

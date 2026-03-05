@@ -5,6 +5,8 @@ import (
 	"anime-rss-downloader/app/models"
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 )
 
 // AnimeListResponse 定义番剧列表的响应结构
@@ -50,8 +52,21 @@ func (a *App) Startup(ctx context.Context) {
 		fmt.Printf("Error loading config: %v\n", err)
 	}
 
+	// 获取用户目录
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		fmt.Printf("Error getting user home dir: %v\n", err)
+		return
+	}
+	appDir := filepath.Join(homeDir, ".suifan")
+	if err := os.MkdirAll(appDir, 0755); err != nil {
+		fmt.Printf("Error creating app dir: %v\n", err)
+		return
+	}
+
 	// 在此初始化数据库
-	db, err := core.InitDB("anime.db")
+	dbPath := filepath.Join(appDir, "anime.db")
+	db, err := core.InitDB(dbPath)
 	if err != nil {
 		fmt.Printf("Error initializing DB: %v\n", err)
 		return
