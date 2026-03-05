@@ -72,6 +72,30 @@ func (s *BangumiService) AddSubscription(rssURL string) error {
 	return nil
 }
 
+// DeleteSubscription 删除番剧订阅
+// 只是标记为删除，并不真正删除数据，以便将来恢复
+func (s *BangumiService) DeleteSubscription(bangumiId string) error {
+	// 1. 删除 RSS 链接 (停止更新)
+	// RSS Link format: /Bangumi?bangumiId=1234&...
+	prefix := "/Bangumi?bangumiId=" + bangumiId
+	if err := s.db.Where("link LIKE ?", prefix+"%").Delete(&models.RSS{}).Error; err != nil {
+		return fmt.Errorf("删除 RSS 链接失败: %w", err)
+	}
+
+	// 2. 标记 AnimeInfo 为已删除
+	if err := s.db.Model(&models.AnimeInfo{}).Where("bangumi_id = ?", bangumiId).Update("is_delete", true).Error; err != nil {
+		return fmt.Errorf("标记番剧信息为已删除失败: %w", err)
+	}
+
+	// 3. 删除自动下载任务
+	// RSS Link matches the prefix
+	if err := s.db.Where("rss_link LIKE ?", prefix+"%").Delete(&models.AutoDownloadTask{}).Error; err != nil {
+		return fmt.Errorf("删除自动下载任务失败: %w", err)
+	}
+
+	return nil
+}
+
 // GetAnimeInfos 分页查询番剧信息
 func (s *BangumiService) GetAnimeInfos(page, pageSize int) ([]models.AnimeInfo, int64, error) {
 	var infos []models.AnimeInfo
@@ -86,14 +110,15 @@ func (s *BangumiService) GetAnimeInfos(page, pageSize int) ([]models.AnimeInfo, 
 
 	offset := (page - 1) * pageSize
 
-	if err := s.db.Model(&models.AnimeInfo{}).Count(&total).Error; err != nil {
+	// 2. 查询总数
+	if err := s.db.Model(&models.AnimeInfo{}).Where("is_delete = ?", false).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
-	if err := s.db.Limit(pageSize).Offset(offset).Find(&infos).Error; err != nil {
+	// 3. 分页查询
+	if err := s.db.Where("is_delete = ?", false).Limit(pageSize).Offset(offset).Order("updated_at desc").Find(&infos).Error; err != nil {
 		return nil, 0, err
 	}
-
 	return infos, total, nil
 }
 

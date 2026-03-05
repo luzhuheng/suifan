@@ -100,6 +100,16 @@ interface Config {
 *   **Web API**: `POST /api/subscriptions/bangumi`
     *   Body: `{ "url": "https://mikanani.me/RSS/Bangumi?bangumiId=..." }`
 
+#### 5.1 删除 Bangumi 订阅
+*   **功能**: 删除指定 Bangumi ID 的订阅。
+    *   软删除 `AnimeInfo`（标记为已删除）。
+    *   删除 RSS 订阅链接（停止更新）。
+    *   删除自动下载任务。
+    *   可选：删除已下载的任务和文件。
+*   **Wails**: `App.DeleteBangumiSubscription(bangumiId: string, deleteFiles: boolean) -> Promise<string>`
+*   **Web API**: `DELETE /api/subscriptions/bangumi`
+    *   Body: `{ "bangumiId": "123", "deleteFiles": true }`
+
 #### 6. 获取 Bangumi 订阅列表
 *   **功能**: 分页查询已订阅的 Bangumi 番剧信息。
 *   **Wails**: `App.GetAnimeList(page: number, pageSize: number) -> Promise<AnimeListResponse>`

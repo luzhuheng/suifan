@@ -595,6 +595,51 @@ func (dm *DownloadManager) Delete(infoHash string) error {
 	return nil
 }
 
+// DeleteTasksByRSS 根据 RSS 链接前缀删除任务
+func (dm *DownloadManager) DeleteTasksByRSS(rssPrefix string) error {
+	dm.mu.Lock()
+	defer dm.mu.Unlock()
+
+	if dm.db == nil {
+		return fmt.Errorf("数据库未初始化")
+	}
+
+	var tasks []models.DownloadTask
+	if err := dm.db.Where("rss_link LIKE ?", "%"+rssPrefix+"%").Find(&tasks).Error; err != nil {
+		return fmt.Errorf("查询任务失败: %w", err)
+	}
+
+	fmt.Printf("[Downloader] Found %d tasks matching RSS prefix: %s\n", len(tasks), rssPrefix)
+
+	for _, task := range tasks {
+		// 1. Remove from memory
+		if tTask, exists := dm.tasks[task.InfoHash]; exists {
+			if tTask.t != nil {
+				tTask.t.Drop()
+			}
+			delete(dm.tasks, task.InfoHash)
+		}
+
+		// 2. Delete from DB
+		if err := dm.db.Delete(&task).Error; err != nil {
+			fmt.Printf("[Downloader] Failed to delete task %s from DB: %v\n", task.InfoHash, err)
+		}
+
+		// 3. Delete files
+		if task.SavePath != "" && task.Name != "" && task.Name != task.InfoHash {
+			fullPath := filepath.Join(task.SavePath, task.Name)
+			if _, err := os.Stat(fullPath); err == nil {
+				fmt.Printf("[Downloader] Deleting file/dir: %s\n", fullPath)
+				if err := os.RemoveAll(fullPath); err != nil {
+					fmt.Printf("[Downloader] Failed to delete file %s: %v\n", fullPath, err)
+				}
+			}
+		}
+	}
+
+	return nil
+}
+
 // Pause 暂停下载
 func (dm *DownloadManager) Pause(infoHash string) error {
 	dm.mu.Lock()

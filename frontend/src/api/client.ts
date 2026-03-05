@@ -8,6 +8,7 @@ declare global {
       api?: {
         App?: {
           AddBangumiSubscription(url: string): Promise<string>;
+          DeleteBangumiSubscription(bangumiId: string, deleteFiles: boolean): Promise<string>;
           GetAnimeList(page: number, pageSize: number): Promise<AnimeListResponse>;
           GetAnimeInfo(bangumiId: string): Promise<AnimeInfo>;
           GetConfig(): Promise<Config>;
@@ -70,6 +71,35 @@ export class ApiClient {
       // 但 Wails 返回字符串，所以我们需要返回一致的内容。
       // 如果 Web API 返回 JSON，我们可能需要解析它。
       // 假设它返回类似的确认字符串或 ID。
+      return response.text();
+    }
+  }
+
+  /**
+   * 删除番剧订阅
+   * Wails: App.DeleteBangumiSubscription(bangumiId: string, deleteFiles: boolean)
+   * Web: DELETE /api/subscriptions/bangumi
+   */
+  async deleteBangumiSubscription(bangumiId: string, deleteFiles: boolean): Promise<string> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.DeleteBangumiSubscription(bangumiId, deleteFiles);
+      } catch (err) {
+        console.error('Wails DeleteBangumiSubscription error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/subscriptions/bangumi`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bangumiId, deleteFiles }),
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to delete subscription: ${response.status} ${errorText}`);
+      }
+      
       return response.text();
     }
   }

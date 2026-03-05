@@ -66,6 +66,7 @@ func (a *App) Startup(ctx context.Context) {
 
 	// 在此初始化数据库
 	dbPath := filepath.Join(appDir, "anime.db")
+	fmt.Printf("Database file location: %s\n", dbPath)
 	db, err := core.InitDB(dbPath)
 	if err != nil {
 		fmt.Printf("Error initializing DB: %v\n", err)
@@ -96,6 +97,29 @@ func (a *App) AddBangumiSubscription(url string) string {
 		return "错误: " + err.Error()
 	}
 	return "成功添加 Bangumi 订阅"
+}
+
+// DeleteBangumiSubscription 删除 Bangumi 订阅
+// deleteFiles: 是否同时删除下载的文件
+func (a *App) DeleteBangumiSubscription(bangumiId string, deleteFiles bool) string {
+	if a.bangumiService == nil {
+		return "错误: Bangumi 服务未初始化"
+	}
+	err := a.bangumiService.DeleteSubscription(bangumiId)
+	if err != nil {
+		return "错误: " + err.Error()
+	}
+
+	if deleteFiles && a.downloadManager != nil {
+		// RSS Link format usually contains bangumiId
+		// We use the same prefix logic as in BangumiService
+		prefix := "bangumiId=" + bangumiId
+		if err := a.downloadManager.DeleteTasksByRSS(prefix); err != nil {
+			return fmt.Sprintf("订阅已取消，但删除文件失败: %v", err)
+		}
+	}
+
+	return "成功删除 Bangumi 订阅"
 }
 
 // GetAnimeList 获取带分页的番剧列表

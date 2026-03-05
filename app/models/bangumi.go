@@ -22,6 +22,7 @@ type AnimeInfo struct {
 	IncludeKeywords string `json:"include_keywords"` // 必须包含的关键词
 	ExcludeKeywords string `json:"exclude_keywords"` // 必须排除的关键词
 	IsAutoDownload  bool   `json:"is_auto_download"` // 是否开启自动下载
+	IsDelete        bool   `json:"is_delete"`        // 是否已删除
 }
 
 // RSSContent 包含 RSS 链接和内容

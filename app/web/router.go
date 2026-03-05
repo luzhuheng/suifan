@@ -10,9 +10,18 @@ func NewServer(app *api.App) http.Handler {
 	handler := NewHandler(app)
 	mux := http.NewServeMux()
 
-	// 1. 添加 Bangumi 订阅
+	// 1. 添加/删除 Bangumi 订阅
 	// Web: POST /api/subscriptions/bangumi (body: { url: string })
-	mux.HandleFunc("/api/subscriptions/bangumi", enableCors(handler.AddBangumiSubscription))
+	// Web: DELETE /api/subscriptions/bangumi (body: { bangumiId: string })
+	mux.HandleFunc("/api/subscriptions/bangumi", enableCors(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			handler.AddBangumiSubscription(w, r)
+		} else if r.Method == http.MethodDelete {
+			handler.DeleteBangumiSubscription(w, r)
+		} else {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		}
+	}))
 
 	// 2. 获取动画列表
 	// Web: GET /api/bangumi/list?page=1&pageSize=10

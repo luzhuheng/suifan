@@ -48,6 +48,35 @@ func (h *Handler) AddBangumiSubscription(w http.ResponseWriter, r *http.Request)
 	w.Write([]byte(result))
 }
 
+// DeleteBangumiSubscription 处理删除 Bangumi 订阅请求
+// DELETE /api/subscriptions/bangumi
+func (h *Handler) DeleteBangumiSubscription(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodDelete {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var payload struct {
+		BangumiId   string `json:"bangumiId"`
+		DeleteFiles bool   `json:"deleteFiles"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "Invalid JSON body", http.StatusBadRequest)
+		return
+	}
+
+	if payload.BangumiId == "" {
+		http.Error(w, "bangumiId is required", http.StatusBadRequest)
+		return
+	}
+
+	result := h.app.DeleteBangumiSubscription(payload.BangumiId, payload.DeleteFiles)
+
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Write([]byte(result))
+}
+
 // GetAnimeList 处理获取动画列表请求
 // GET /api/bangumi/list
 func (h *Handler) GetAnimeList(w http.ResponseWriter, r *http.Request) {

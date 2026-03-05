@@ -447,8 +447,22 @@ const toggleAutoDownload = async () => {
   }
 };
 
-const unsubscribe = () => {
-  console.log('Unsubscribe');
+const unsubscribe = async () => {
+  if (!confirm('确定要取消订阅吗？这将删除订阅信息及自动下载任务。')) {
+    return;
+  }
+
+  // 询问是否删除文件
+  const deleteFiles = confirm('是否同时删除已下载的文件？');
+
+  try {
+    await apiClient.deleteBangumiSubscription(bangumiId, deleteFiles);
+    alert('已取消订阅' + (deleteFiles ? '并删除了文件' : ''));
+    router.push('/');
+  } catch (error) {
+    console.error('Failed to unsubscribe:', error);
+    alert('取消订阅失败: ' + error);
+  }
 };
 
 const refreshAnime = async () => {
