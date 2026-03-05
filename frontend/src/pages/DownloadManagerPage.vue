@@ -55,7 +55,7 @@
         <!-- Main Content -->
         <div class="flex-1 bg-white rounded-lg shadow overflow-hidden min-w-0">
           <div ref="tableContainer" class="relative">
-            <table class="min-w-full divide-y divide-gray-200 table-fixed">
+            <table class="w-full divide-y divide-gray-200 table-fixed">
               <colgroup>
                 <col v-for="(col, index) in columns" :key="index" :style="{ width: col.width + '%' }" />
               </colgroup>
@@ -65,7 +65,7 @@
                     v-for="(col, index) in columns" 
                     :key="index"
                     scope="col" 
-                    class="relative px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider select-none group"
+                    class="relative px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider select-none group"
                     :class="{'text-right': index === columns.length - 1, 'cursor-pointer hover:bg-gray-100': col.sortable}"
                     @click="col.sortable && toggleSort(col.key)"
                   >
@@ -87,35 +87,39 @@
               </thead>
               <tbody class="bg-white divide-y divide-gray-200">
                 <tr v-if="downloads.length === 0">
-                  <td :colspan="columns.length" class="px-6 py-4 text-center text-gray-500">
+                  <td :colspan="columns.length" class="px-3 py-4 text-center text-gray-500">
                     暂无下载任务
                   </td>
                 </tr>
                 <tr v-else-if="sortedDownloads.length === 0">
-                  <td :colspan="columns.length" class="px-6 py-4 text-center text-gray-500">
+                  <td :colspan="columns.length" class="px-3 py-4 text-center text-gray-500">
                     该分类下暂无任务
                   </td>
                 </tr>
                 <tr v-for="task in sortedDownloads" :key="task.infoHash">
-                  <td class="px-6 py-4 whitespace-nowrap overflow-hidden">
+                  <td class="px-3 py-4 whitespace-nowrap overflow-hidden">
                     <div class="text-sm font-medium text-gray-900 truncate" :title="task.name">{{ task.name }}</div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap overflow-hidden">
+                  <td class="px-3 py-4 whitespace-nowrap overflow-hidden">
                     <div class="flex items-center">
-                      <div class="w-full bg-gray-200 rounded-full h-2.5 dark:bg-gray-700 mr-2">
+                      <div class="w-full bg-gray-200 rounded-full h-2.5 dark:bg-gray-700 mr-2 flex-shrink-0" style="min-width: 40px">
                         <div class="bg-blue-600 h-2.5 rounded-full" :style="{ width: task.progress + '%' }"></div>
                       </div>
-                      <span class="text-sm text-gray-500">{{ task.progress.toFixed(1) }}%</span>
+                      <span class="text-sm text-gray-500 truncate w-12 text-right">{{ task.progress.toFixed(1) }}%</span>
                     </div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 overflow-hidden">
-                    {{ formatSpeed(task.speed) }}
+                  <td class="px-3 py-4 whitespace-nowrap text-sm text-gray-500 overflow-hidden">
+                    <div class="truncate" :title="formatSpeed(task.speed)">
+                      {{ formatSpeed(task.speed) }}
+                    </div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 overflow-hidden">
-                    {{ formatSize(task.downloaded) }} / {{ formatSize(task.totalSize) }}
+                  <td class="px-3 py-4 whitespace-nowrap text-sm text-gray-500 overflow-hidden">
+                    <div class="truncate" :title="`${formatSize(task.downloaded)} / ${formatSize(task.totalSize)}`">
+                      {{ formatSize(task.downloaded) }} / {{ formatSize(task.totalSize) }}
+                    </div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap overflow-hidden">
-                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full"
+                  <td class="px-3 py-4 whitespace-nowrap overflow-hidden">
+                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full truncate max-w-full"
                       :class="{
                         'bg-green-100 text-green-800': task.state === 'seeding' || task.state === 'completed',
                         'bg-blue-100 text-blue-800': task.state === 'downloading',
@@ -125,10 +129,13 @@
                       {{ formatState(task.state) }}
                     </span>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 overflow-hidden">
-                    {{ formatDate(task.createdAt) }}
+                  <td class="px-3 py-4 whitespace-nowrap text-sm text-gray-500 overflow-hidden">
+                    <div class="truncate" :title="formatDate(task.createdAt)">
+                      {{ formatDate(task.createdAt) }}
+                    </div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2 overflow-hidden">
+                  <td class="px-3 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2 overflow-hidden">
+                    <div class="truncate flex justify-end space-x-2">
                     <button 
                       v-if="task.state === 'downloading' || task.state === 'metadata' || task.state === 'seeding'"
                       @click="pauseTask(task.infoHash)" 
@@ -149,6 +156,7 @@
                     >
                       删除
                     </button>
+                    </div>
                   </td>
                 </tr>
               </tbody>
@@ -259,7 +267,8 @@ const categories = computed(() => {
   return sortedIds.map(id => ({
     id,
     name: categoryTitles.value[id] || `加载中 (${id})...`,
-    count: downloads.value.filter(d => getBangumiIdFromLink(d.rssLink) === id).length
+    count: downloads.value.filter(d => getBangumiIdFromLink(d.rssLink) === id).length,
+    rssLink: downloads.value.find(d => getBangumiIdFromLink(d.rssLink) === id)?.rssLink
   }));
 });
 
@@ -269,12 +278,12 @@ const sortDirection = ref<'asc' | 'desc'>('desc');
 
 // Column definitions
 const columns = ref([
-  { label: '名称', width: 25, key: 'name' as keyof DownloadInfo, sortable: true },
+  { label: '名称', width: 30, key: 'name' as keyof DownloadInfo, sortable: true },
   { label: '进度', width: 15, key: 'progress' as keyof DownloadInfo, sortable: true },
   { label: '速度', width: 10, key: 'speed' as keyof DownloadInfo, sortable: true },
   { label: '大小', width: 10, key: 'totalSize' as keyof DownloadInfo, sortable: true },
   { label: '状态', width: 10, key: 'state' as keyof DownloadInfo, sortable: true },
-  { label: '创建时间', width: 15, key: 'createdAt' as keyof DownloadInfo, sortable: true },
+  { label: '创建时间', width: 10, key: 'createdAt' as keyof DownloadInfo, sortable: true },
   { label: '操作', width: 15, key: undefined, sortable: false },
 ]);
 
@@ -374,10 +383,57 @@ const startResize = (index: number, event: MouseEvent) => {
   const onMouseUp = () => {
     document.removeEventListener('mousemove', onMouseMove);
     document.removeEventListener('mouseup', onMouseUp);
+    saveColumnWidths();
   };
   
   document.addEventListener('mousemove', onMouseMove);
   document.addEventListener('mouseup', onMouseUp);
+};
+
+// Cookie helpers
+const setCookie = (name: string, value: string, days: number = 365) => {
+  const d = new Date();
+  d.setTime(d.getTime() + (days * 24 * 60 * 60 * 1000));
+  const expires = "expires=" + d.toUTCString();
+  document.cookie = name + "=" + value + ";" + expires + ";path=/";
+};
+
+const getCookie = (name: string): string | null => {
+  const nameEQ = name + "=";
+  const ca = document.cookie.split(';');
+  for(let i = 0; i < ca.length; i++) {
+    let c = ca[i];
+    while (c.charAt(0) === ' ') c = c.substring(1, c.length);
+    if (c.indexOf(nameEQ) === 0) return c.substring(nameEQ.length, c.length);
+  }
+  return null;
+};
+
+const saveColumnWidths = () => {
+  const widths = columns.value.map(col => ({
+    key: col.key || 'actions',
+    width: col.width
+  }));
+  setCookie('download_column_widths', JSON.stringify(widths));
+};
+
+const loadColumnWidths = () => {
+  const cookie = getCookie('download_column_widths');
+  if (cookie) {
+    try {
+      const savedWidths = JSON.parse(cookie) as { key: string; width: number }[];
+      const widthMap = new Map(savedWidths.map(w => [w.key, w.width]));
+      
+      columns.value.forEach(col => {
+        const key = col.key || 'actions';
+        if (widthMap.has(key)) {
+          col.width = widthMap.get(key)!;
+        }
+      });
+    } catch (e) {
+      console.error('Failed to parse column widths from cookie', e);
+    }
+  }
 };
 
 const fetchDownloads = async () => {
@@ -457,6 +513,7 @@ const handleSubscription = async (payload: { rssUrl: string; animeTitle: string 
 }
 
 onMounted(() => {
+  loadColumnWidths();
   fetchDownloads();
   timer = window.setInterval(fetchDownloads, 1000);
 });
