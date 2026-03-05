@@ -530,25 +530,68 @@ func (dm *DownloadManager) Delete(infoHash string) error {
 	dm.mu.Lock()
 	defer dm.mu.Unlock()
 
+	// 1. 获取任务信息（用于删除文件）
+	var savePath string
+	var name string
+
+	// 尝试从内存获取
 	task, exists := dm.tasks[infoHash]
-	if !exists {
+	if exists {
+		// 从 Torrent 客户端移除
+		if task.t != nil {
+			name = task.t.Name()
+			task.t.Drop()
+		}
+		if name == "" {
+			name = task.metadata.Name
+		}
+		savePath = task.metadata.SavePath
+
+		// 从内存映射中移除
+		delete(dm.tasks, infoHash)
+	}
+
+	// 尝试从数据库获取并删除
+	if dm.db != nil {
+		var dbTask models.DownloadTask
+		if err := dm.db.Where("info_hash = ?", infoHash).First(&dbTask).Error; err == nil {
+			if savePath == "" {
+				savePath = dbTask.SavePath
+			}
+			if name == "" {
+				name = dbTask.Name
+			}
+			// 从数据库中移除
+			if err := dm.db.Delete(&dbTask).Error; err != nil {
+				fmt.Printf("[Downloader] Failed to delete task from DB: %v\n", err)
+			}
+		} else if !exists {
+			// 既不在内存，也不在 DB
+			return fmt.Errorf("任务未找到")
+		}
+	} else if !exists {
 		return fmt.Errorf("任务未找到")
 	}
 
-	// 从 Torrent 客户端移除
-	task.t.Drop()
+	fmt.Printf("[Downloader] Deleted task: %s. SavePath: %s, Name: %s\n", infoHash, savePath, name)
 
-	// 从内存映射中移除
-	delete(dm.tasks, infoHash)
-
-	// 从数据库中移除
-	if dm.db != nil {
-		if err := dm.db.Where("info_hash = ?", infoHash).Delete(&models.DownloadTask{}).Error; err != nil {
-			return fmt.Errorf("从数据库删除任务失败: %v", err)
+	// 删除物理文件
+	// 注意：如果 Name == InfoHash，通常意味着还没获取到 Metadata，此时可能没有文件，或者文件名不确定，跳过删除以防误删
+	if savePath != "" && name != "" && name != infoHash {
+		fullPath := filepath.Join(savePath, name)
+		// 检查是否存在
+		if _, err := os.Stat(fullPath); err == nil {
+			fmt.Printf("[Downloader] Deleting file/dir: %s\n", fullPath)
+			if err := os.RemoveAll(fullPath); err != nil {
+				fmt.Printf("[Downloader] Failed to delete file %s: %v\n", fullPath, err)
+			}
+		} else {
+			fmt.Printf("[Downloader] File not found for deletion: %s\n", fullPath)
 		}
+	} else {
+		fmt.Printf("[Downloader] Skipped file deletion. SavePath: %s, Name: %s\n", savePath, name)
 	}
 
-	fmt.Printf("[Downloader] Deleted task: %s\n", infoHash)
 	return nil
 }
 
