@@ -95,7 +95,7 @@
                     class="w-full !rounded-button whitespace-nowrap bg-white border border-gray-200 text-gray-700 px-4 py-3 rounded-xl hover:bg-gray-50 hover:border-gray-300 transition-all flex items-center justify-center shadow-sm font-medium">
                     <i class="fas fa-sync-alt mr-2 text-blue-500"></i> 刷新信息
                   </button>
-                  <button @click="unsubscribe"
+                  <button @click="openUnsubscribeModal"
                     class="w-full !rounded-button whitespace-nowrap bg-white border border-red-200 text-red-600 px-4 py-3 rounded-xl hover:bg-red-50 hover:border-red-300 transition-all flex items-center justify-center shadow-sm font-medium">
                     <i class="fas fa-trash-alt mr-2"></i> 取消订阅
                   </button>
@@ -110,6 +110,39 @@
         <i class="fas fa-exclamation-triangle text-5xl text-yellow-400 mb-4"></i>
         <p class="text-xl text-gray-600">未找到番剧信息</p>
         <button @click="router.push('/')" class="mt-6 text-blue-500 hover:underline">返回首页</button>
+      </div>
+
+      <div v-if="showUnsubscribeModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+          <h3 class="text-xl font-bold text-gray-800 mb-3">确认取消订阅</h3>
+          <p class="text-sm text-gray-600 mb-6">
+            {{ hasDownloadHistory ? '检测到该番剧存在已下载或下载中的剧集，请选择处理方式。' : '确定要取消订阅吗？这将删除订阅信息及自动下载任务。' }}
+          </p>
+          <div class="space-y-3">
+            <button
+              v-if="hasDownloadHistory"
+              @click="unsubscribe(false)"
+              :disabled="unsubscribing"
+              class="w-full !rounded-button whitespace-nowrap bg-white border border-gray-200 text-gray-700 px-4 py-3 rounded-xl hover:bg-gray-50 hover:border-gray-300 transition-all flex items-center justify-center shadow-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              保留下载文件
+            </button>
+            <button
+              @click="unsubscribe(hasDownloadHistory)"
+              :disabled="unsubscribing"
+              class="w-full !rounded-button whitespace-nowrap bg-red-500 text-black px-4 py-3 rounded-xl hover:bg-red-600 transition-all flex items-center justify-center shadow-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {{ hasDownloadHistory ? '删除下载文件' : '确认取消订阅' }}
+            </button>
+            <button
+              @click="closeUnsubscribeModal"
+              :disabled="unsubscribing"
+              class="w-full !rounded-button whitespace-nowrap bg-gray-100 text-gray-700 px-4 py-3 rounded-xl hover:bg-gray-200 transition-all flex items-center justify-center shadow-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              取消
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Filter Modal -->
@@ -179,6 +212,8 @@ const loading = ref(true);
 const fetchingEpisodes = ref(false);
 const showAddModal = ref(false);
 const isAutoDownload = ref(false);
+const showUnsubscribeModal = ref(false);
+const unsubscribing = ref(false);
 
 const addSubscription = async (payload: { rssUrl: string; animeTitle: string }) => {
   try {
@@ -224,6 +259,10 @@ const filteredEpisodes = computed(() => {
 
     return true;
   });
+});
+
+const hasDownloadHistory = computed(() => {
+  return episodes.value.some(ep => ep.status === 'Downloaded' || ep.status === 'Downloading');
 });
 
 const openFilterModal = () => {
@@ -432,21 +471,28 @@ const toggleAutoDownload = async () => {
   }
 };
 
-const unsubscribe = async () => {
-  if (!confirm('确定要取消订阅吗？这将删除订阅信息及自动下载任务。')) {
-    return;
-  }
+const openUnsubscribeModal = () => {
+  showUnsubscribeModal.value = true;
+};
 
-  // 询问是否删除文件
-  const deleteFiles = confirm('是否同时删除已下载的文件？');
+const closeUnsubscribeModal = () => {
+  if (unsubscribing.value) return;
+  showUnsubscribeModal.value = false;
+};
 
+const unsubscribe = async (deleteFiles: boolean) => {
+  if (unsubscribing.value) return;
+  unsubscribing.value = true;
   try {
     await apiClient.deleteBangumiSubscription(bangumiId, deleteFiles);
     alert('已取消订阅' + (deleteFiles ? '并删除了文件' : ''));
+    showUnsubscribeModal.value = false;
     router.push('/');
   } catch (error) {
     console.error('Failed to unsubscribe:', error);
     alert('取消订阅失败: ' + error);
+  } finally {
+    unsubscribing.value = false;
   }
 };
 
@@ -473,15 +519,6 @@ const getEpisodeStatusText = (status: string) => {
     case 'Error': return '错误';
     case 'Not Downloaded': return '未下载';
     default: return status;
-  }
-};
-
-const getStatusText = (status: string) => {
-  switch (status) {
-    case 'active': return '连载中';
-    case 'completed': return '已完结';
-    case 'paused': return '暂停';
-    default: return '未知';
   }
 };
 </script>
