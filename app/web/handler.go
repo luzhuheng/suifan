@@ -286,8 +286,9 @@ func (h *Handler) ControlDownload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var payload struct {
-		InfoHash string `json:"infoHash"`
-		Action   string `json:"action"` // "pause" or "resume"
+		InfoHash    string `json:"infoHash"`
+		Action      string `json:"action"` // "pause" or "resume" or "delete"
+		DeleteFiles bool   `json:"deleteFiles"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
@@ -300,7 +301,7 @@ func (h *Handler) ControlDownload(w http.ResponseWriter, r *http.Request) {
 	} else if payload.Action == "resume" {
 		result = h.app.ResumeDownload(payload.InfoHash)
 	} else if payload.Action == "delete" {
-		result = h.app.DeleteDownload(payload.InfoHash)
+		result = h.app.DeleteDownload(payload.InfoHash, payload.DeleteFiles)
 	} else {
 		http.Error(w, "Invalid action", http.StatusBadRequest)
 		return

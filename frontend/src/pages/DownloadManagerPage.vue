@@ -8,7 +8,6 @@
         <aside class="w-64 bg-white rounded-lg shadow p-4 sticky top-4 flex-shrink-0 h-fit overflow-y-auto max-h-[calc(100vh-8rem)]">
           <!-- Total Speed -->
           <div class="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-100">
-            <h2 class="text-xs font-semibold text-blue-800 uppercase tracking-wide mb-1">总下载速度</h2>
             <div class="text-2xl font-bold text-blue-600">{{ formatSpeed(totalSpeed) }}</div>
           </div>
 
@@ -157,7 +156,7 @@
                       继续
                     </button>
                     <button 
-                      @click="deleteTask(task.infoHash)" 
+                      @click="openDeleteModal(task.infoHash)" 
                       class="text-red-600 hover:text-red-900"
                     >
                       删除
@@ -177,6 +176,34 @@
       @close="showAddModal = false"
       @submit="handleSubscription"
     />
+
+    <!-- Delete Confirmation Modal -->
+    <div v-if="showDeleteModal" class="fixed inset-0 bg-gray-600/50 overflow-y-auto h-full w-full z-50 flex items-center justify-center">
+      <div class="relative bg-white rounded-lg shadow-xl p-6 w-96">
+        <!-- <h3 class="text-lg font-medium leading-6 text-gray-900 mb-4">删除确认</h3>
+        <p class="text-sm text-gray-500 mb-6">您想要如何删除此任务？</p> -->
+        <div class="flex flex-col space-y-3">
+          <button 
+            @click="confirmDelete(false)"
+            class="w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none sm:text-sm"
+          >
+            仅删除记录
+          </button>
+          <button 
+            @click="confirmDelete(true)"
+            class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-red-600 text-base font-medium text-black hover:bg-red-700 focus:outline-none sm:text-sm"
+          >
+            删除记录和文件
+          </button>
+          <button 
+            @click="showDeleteModal = false"
+            class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-700 focus:outline-none sm:text-sm mt-2"
+          >
+            取消
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -189,6 +216,8 @@ import type { DownloadInfo } from '../types/anime';
 
 const downloads = ref<DownloadInfo[]>([]);
 const showAddModal = ref(false);
+const showDeleteModal = ref(false);
+const taskToDelete = ref<string | null>(null);
 let timer: number | null = null;
 const tableContainer = ref<HTMLElement | null>(null);
 
@@ -472,13 +501,21 @@ const resumeTask = async (infoHash: string) => {
   }
 };
 
-const deleteTask = async (infoHash: string) => {
-  if (!confirm('确定要删除这个下载任务吗？')) return;
+const openDeleteModal = (infoHash: string) => {
+  taskToDelete.value = infoHash;
+  showDeleteModal.value = true;
+};
+
+const confirmDelete = async (deleteFiles: boolean) => {
+  if (!taskToDelete.value) return;
   try {
-    await apiClient.deleteDownload(infoHash);
+    await apiClient.deleteDownload(taskToDelete.value, deleteFiles);
     await fetchDownloads();
   } catch (err) {
     console.error('Failed to delete task:', err);
+  } finally {
+    showDeleteModal.value = false;
+    taskToDelete.value = null;
   }
 };
 

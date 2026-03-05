@@ -202,10 +202,16 @@ interface Config {
     *   Response: `{ "magnet:?xt=...": "downloading", "http://...": "not_downloaded" }`
 
 #### 3. 控制下载
-*   **功能**: 暂停、继续或删除下载任务。
-*   **Wails**: `App.PauseDownload(infoHash: string)`, `App.ResumeDownload(infoHash: string)`, `App.DeleteDownload(infoHash: string)`
+*   **功能**: 暂停或继续下载任务。
+*   **Wails**: `App.PauseDownload(infoHash: string)`, `App.ResumeDownload(infoHash: string)`
 *   **Web API**: `POST /api/download/control`
-    *   Body: `{ "infoHash": "...", "action": "pause" | "resume" | "delete" }`
+    *   Body: `{ "infoHash": "...", "action": "pause" | "resume" }`
+
+#### 6. 删除下载任务
+*   **功能**: 删除下载任务，可选择是否删除文件。
+*   **Wails**: `App.DeleteDownload(infoHash: string, deleteFiles: boolean) -> Promise<string>`
+*   **Web API**: `POST /api/download/control`
+    *   Body: `{ "infoHash": "...", "action": "delete", "deleteFiles": true/false }`
 
 #### 4. 设置限速
 *   **功能**: 设置全局下载速度限制。

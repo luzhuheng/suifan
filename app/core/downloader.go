@@ -53,6 +53,7 @@ type DownloadManager struct {
 }
 
 func NewDownloadManager(dataDir string) *DownloadManager {
+	fmt.Println("[Downloader] Initializing DownloadManager...")
 	cfg := torrent.NewDefaultClientConfig()
 	if dataDir == "" {
 		dataDir = "downloads"
@@ -64,13 +65,20 @@ func NewDownloadManager(dataDir string) *DownloadManager {
 		appDir := filepath.Join(homeDir, ".suifan")
 		if err := os.MkdirAll(appDir, 0755); err == nil {
 			cfg.DataDir = appDir
+			fmt.Printf("[Downloader] Client DataDir explicitly set to: %s\n", appDir)
 		} else {
-			fmt.Printf("[Downloader] Error creating app dir: %v. Using download dir for DB.\n", err)
-			cfg.DataDir = dataDir
+			fmt.Printf("[Downloader] Error creating app dir: %v. Using separate 'suifan_data' dir.\n", err)
+			cfg.DataDir = "suifan_data"
 		}
 	} else {
-		fmt.Printf("[Downloader] Error getting user home dir: %v. Using download dir for DB.\n", err)
-		cfg.DataDir = dataDir
+		fmt.Printf("[Downloader] Error getting user home dir: %v. Using separate 'suifan_data' dir.\n", err)
+		cfg.DataDir = "suifan_data"
+	}
+
+	// Ensure fallback dir exists if used
+	if cfg.DataDir == "suifan_data" {
+		_ = os.MkdirAll("suifan_data", 0755)
+		fmt.Printf("[Downloader] Client DataDir fallback to: %s\n", cfg.DataDir)
 	}
 
 	cfg.NoUpload = true // 默认不上传
@@ -328,7 +336,7 @@ func (dm *DownloadManager) AddDownload(magnetLink, rssLink, animeTitle string) e
 	}
 
 	// Set custom storage path
-	spec.Storage = storage.NewFile(saveDir)
+	spec.Storage = dm.newTorrentStorage(saveDir)
 
 	// Add to client
 	t, _, err := dm.client.AddTorrentSpec(spec)
@@ -345,8 +353,25 @@ func (dm *DownloadManager) AddDownload(magnetLink, rssLink, animeTitle string) e
 	// Save to DB if initialized
 	if dm.db != nil {
 		var task models.DownloadTask
-		result := dm.db.Where("info_hash = ?", infoHash).First(&task)
-		if result.Error == gorm.ErrRecordNotFound {
+		err := dm.db.Unscoped().Where("info_hash = ?", infoHash).First(&task).Error
+		if err == nil {
+			task.DeletedAt = gorm.DeletedAt{}
+			task.MagnetLink = magnetLink
+			task.Status = "metadata"
+			task.SavePath = saveDir
+			task.Name = infoHash
+			task.RSSLink = rssLink
+			task.Progress = 0
+			task.TotalSize = 0
+			task.Downloaded = 0
+			task.UploadSize = 0
+			task.Speed = 0
+			if saveErr := dm.db.Save(&task).Error; saveErr != nil {
+				fmt.Printf("[Downloader] Failed to update task in DB for InfoHash: %s, err: %v\n", infoHash, saveErr)
+			} else {
+				fmt.Printf("[Downloader] Updated existing task in DB for InfoHash: %s\n", infoHash)
+			}
+		} else if err == gorm.ErrRecordNotFound {
 			task = models.DownloadTask{
 				InfoHash:   infoHash,
 				MagnetLink: magnetLink,
@@ -355,10 +380,13 @@ func (dm *DownloadManager) AddDownload(magnetLink, rssLink, animeTitle string) e
 				Name:       infoHash, // Default name
 				RSSLink:    rssLink,
 			}
-			dm.db.Create(&task)
-			fmt.Printf("[Downloader] Created new task in DB for InfoHash: %s\n", infoHash)
+			if createErr := dm.db.Create(&task).Error; createErr != nil {
+				fmt.Printf("[Downloader] Failed to create task in DB for InfoHash: %s, err: %v\n", infoHash, createErr)
+			} else {
+				fmt.Printf("[Downloader] Created new task in DB for InfoHash: %s\n", infoHash)
+			}
 		} else {
-			fmt.Printf("[Downloader] Task already exists in DB for InfoHash: %s\n", infoHash)
+			fmt.Printf("[Downloader] Failed to query task in DB for InfoHash: %s, err: %v\n", infoHash, err)
 		}
 		taskMetadata = task
 	} else {
@@ -408,6 +436,13 @@ func (dm *DownloadManager) AddDownload(magnetLink, rssLink, animeTitle string) e
 	}()
 
 	return nil
+}
+
+func (dm *DownloadManager) newTorrentStorage(saveDir string) storage.ClientImplCloser {
+	return storage.NewFileOpts(storage.NewFileClientOpts{
+		ClientBaseDir:   saveDir,
+		PieceCompletion: storage.NewMapPieceCompletion(),
+	})
 }
 
 func sanitizePath(name string) string {
@@ -526,7 +561,7 @@ func (dm *DownloadManager) GetDownloads() []DownloadInfo {
 }
 
 // Delete 删除下载任务
-func (dm *DownloadManager) Delete(infoHash string) error {
+func (dm *DownloadManager) Delete(infoHash string, deleteFiles bool) error {
 	dm.mu.Lock()
 	defer dm.mu.Unlock()
 
@@ -573,23 +608,48 @@ func (dm *DownloadManager) Delete(infoHash string) error {
 		return fmt.Errorf("任务未找到")
 	}
 
-	fmt.Printf("[Downloader] Deleted task: %s. SavePath: %s, Name: %s\n", infoHash, savePath, name)
+	fmt.Printf("[Downloader] Deleted task: %s. SavePath: %s, Name: %s, DeleteFiles: %v\n", infoHash, savePath, name, deleteFiles)
 
 	// 删除物理文件
-	// 注意：如果 Name == InfoHash，通常意味着还没获取到 Metadata，此时可能没有文件，或者文件名不确定，跳过删除以防误删
-	if savePath != "" && name != "" && name != infoHash {
-		fullPath := filepath.Join(savePath, name)
-		// 检查是否存在
-		if _, err := os.Stat(fullPath); err == nil {
-			fmt.Printf("[Downloader] Deleting file/dir: %s\n", fullPath)
-			if err := os.RemoveAll(fullPath); err != nil {
-				fmt.Printf("[Downloader] Failed to delete file %s: %v\n", fullPath, err)
+	if deleteFiles {
+		// 注意：如果 Name == InfoHash，通常意味着还没获取到 Metadata，此时可能没有文件，或者文件名不确定，跳过删除以防误删
+		if savePath != "" && name != "" && name != infoHash {
+			// 尝试原始名称
+			fullPath := filepath.Join(savePath, name)
+
+			// 如果文件不存在，尝试 sanitize 后的名称（处理 Windows 非法字符）
+			if _, err := os.Stat(fullPath); os.IsNotExist(err) {
+				sanitizedName := sanitizePath(name)
+				if sanitizedName != name {
+					fmt.Printf("[Downloader] Original file not found, trying sanitized name: %s -> %s\n", name, sanitizedName)
+					fullPath = filepath.Join(savePath, sanitizedName)
+				}
+			}
+
+			// 检查是否存在
+			if _, err := os.Stat(fullPath); err == nil {
+				fmt.Printf("[Downloader] Deleting file/dir: %s\n", fullPath)
+				if err := os.RemoveAll(fullPath); err != nil {
+					fmt.Printf("[Downloader] Failed to delete file %s: %v\n", fullPath, err)
+				} else {
+					// 删除成功后，检查父目录是否为空
+					// 只有当 savePath 不是根下载目录时才尝试删除
+					if savePath != "" && filepath.Clean(savePath) != filepath.Clean(dm.dataDir) {
+						entries, err := os.ReadDir(savePath)
+						if err == nil && len(entries) == 0 {
+							fmt.Printf("[Downloader] Deleting empty directory: %s\n", savePath)
+							if err := os.Remove(savePath); err != nil {
+								fmt.Printf("[Downloader] Failed to delete empty directory %s: %v\n", savePath, err)
+							}
+						}
+					}
+				}
+			} else {
+				fmt.Printf("[Downloader] File not found for deletion: %s (Original: %s)\n", fullPath, name)
 			}
 		} else {
-			fmt.Printf("[Downloader] File not found for deletion: %s\n", fullPath)
+			fmt.Printf("[Downloader] Skipped file deletion. SavePath: %s, Name: %s, InfoHash: %s\n", savePath, name, infoHash)
 		}
-	} else {
-		fmt.Printf("[Downloader] Skipped file deletion. SavePath: %s, Name: %s\n", savePath, name)
 	}
 
 	return nil
@@ -628,10 +688,30 @@ func (dm *DownloadManager) DeleteTasksByRSS(rssPrefix string) error {
 		// 3. Delete files
 		if task.SavePath != "" && task.Name != "" && task.Name != task.InfoHash {
 			fullPath := filepath.Join(task.SavePath, task.Name)
+
+			// Try sanitized name if original not found
+			if _, err := os.Stat(fullPath); os.IsNotExist(err) {
+				sanitizedName := sanitizePath(task.Name)
+				if sanitizedName != task.Name {
+					fullPath = filepath.Join(task.SavePath, sanitizedName)
+				}
+			}
+
 			if _, err := os.Stat(fullPath); err == nil {
 				fmt.Printf("[Downloader] Deleting file/dir: %s\n", fullPath)
 				if err := os.RemoveAll(fullPath); err != nil {
 					fmt.Printf("[Downloader] Failed to delete file %s: %v\n", fullPath, err)
+				} else {
+					// 检查父目录是否为空
+					if task.SavePath != "" && filepath.Clean(task.SavePath) != filepath.Clean(dm.dataDir) {
+						entries, err := os.ReadDir(task.SavePath)
+						if err == nil && len(entries) == 0 {
+							fmt.Printf("[Downloader] Deleting empty directory: %s\n", task.SavePath)
+							if err := os.Remove(task.SavePath); err != nil {
+								fmt.Printf("[Downloader] Failed to delete empty directory %s: %v\n", task.SavePath, err)
+							}
+						}
+					}
 				}
 			}
 		}
@@ -732,18 +812,30 @@ func (dm *DownloadManager) resumeTaskFromDB(task *models.DownloadTask) {
 	fmt.Printf("[Downloader] Resuming task: %s\n", task.Name)
 
 	// Re-add the magnet link
-	var t *torrent.Torrent
-	var err error
-
+	var (
+		spec *torrent.TorrentSpec
+		err  error
+	)
 	if strings.HasPrefix(task.MagnetLink, "magnet:") {
-		t, err = dm.client.AddMagnet(task.MagnetLink)
+		spec, err = torrent.TorrentSpecFromMagnetUri(task.MagnetLink)
 	} else {
 		// If the link is not a magnet link (e.g. HTTP URL), construct one from InfoHash
 		// This allows resuming tasks added via .torrent URLs
 		magnetLink := fmt.Sprintf("magnet:?xt=urn:btih:%s", task.InfoHash)
-		t, err = dm.client.AddMagnet(magnetLink)
+		spec, err = torrent.TorrentSpecFromMagnetUri(magnetLink)
 	}
-
+	if err != nil {
+		fmt.Printf("[Downloader] Failed to resume task %s: %v\n", task.Name, err)
+		task.Status = "error"
+		dm.db.Save(task)
+		return
+	}
+	saveDir := task.SavePath
+	if saveDir == "" {
+		saveDir = dm.dataDir
+	}
+	spec.Storage = dm.newTorrentStorage(saveDir)
+	t, _, err := dm.client.AddTorrentSpec(spec)
 	if err != nil {
 		fmt.Printf("[Downloader] Failed to resume task %s: %v\n", task.Name, err)
 		task.Status = "error"

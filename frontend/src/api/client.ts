@@ -24,7 +24,7 @@ declare global {
           GetDownloads(): Promise<DownloadInfo[]>;
           PauseDownload(infoHash: string): Promise<string>;
           ResumeDownload(infoHash: string): Promise<string>;
-          DeleteDownload(infoHash: string): Promise<string>;
+          DeleteDownload(infoHash: string, deleteFiles: boolean): Promise<string>;
         };
       };
     };
@@ -471,15 +471,13 @@ export class ApiClient {
   /**
    * 控制下载任务
    */
-  private async controlDownload(infoHash: string, action: 'pause' | 'resume' | 'delete'): Promise<string> {
+  private async controlDownload(infoHash: string, action: 'pause' | 'resume'): Promise<string> {
     if (this.isWails) {
       try {
         if (action === 'pause') {
           return await window.go!.api!.App!.PauseDownload(infoHash);
         } else if (action === 'resume') {
           return await window.go!.api!.App!.ResumeDownload(infoHash);
-        } else if (action === 'delete') {
-          return await window.go!.api!.App!.DeleteDownload(infoHash);
         }
         return 'Invalid action';
       } catch (err) {
@@ -510,8 +508,28 @@ export class ApiClient {
     return this.controlDownload(infoHash, 'resume');
   }
 
-  async deleteDownload(infoHash: string): Promise<string> {
-    return this.controlDownload(infoHash, 'delete');
+  async deleteDownload(infoHash: string, deleteFiles: boolean): Promise<string> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.DeleteDownload(infoHash, deleteFiles);
+      } catch (err) {
+        console.error('Wails DeleteDownload error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/download/control`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ infoHash, action: 'delete', deleteFiles }),
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to delete download: ${response.status} ${errorText}`);
+      }
+      
+      return response.text();
+    }
   }
 }
 

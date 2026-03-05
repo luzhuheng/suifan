@@ -61,18 +61,23 @@ func (a *App) Startup(ctx context.Context) {
 
 	// 获取用户目录
 	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		fmt.Printf("Error getting user home dir: %v\n", err)
-		return
-	}
-	appDir := filepath.Join(homeDir, ".suifan")
-	if err := os.MkdirAll(appDir, 0755); err != nil {
-		fmt.Printf("Error creating app dir: %v\n", err)
-		return
+	var dbPath string
+	if err == nil {
+		appDir := filepath.Join(homeDir, ".suifan")
+		if err := os.MkdirAll(appDir, 0755); err == nil {
+			dbPath = filepath.Join(appDir, "anime.db")
+		} else {
+			fmt.Printf("Error creating app dir: %v. Fallback to suifan_data\n", err)
+			_ = os.MkdirAll("suifan_data", 0755)
+			dbPath = filepath.Join("suifan_data", "anime.db")
+		}
+	} else {
+		fmt.Printf("Error getting user home dir: %v. Fallback to suifan_data\n", err)
+		_ = os.MkdirAll("suifan_data", 0755)
+		dbPath = filepath.Join("suifan_data", "anime.db")
 	}
 
 	// 在此初始化数据库
-	dbPath := filepath.Join(appDir, "anime.db")
 	fmt.Printf("Database file location: %s\n", dbPath)
 	db, err := core.InitDB(dbPath)
 	if err != nil {
@@ -249,8 +254,8 @@ func (a *App) ResumeDownload(infoHash string) string {
 }
 
 // DeleteDownload 删除下载任务
-func (a *App) DeleteDownload(infoHash string) string {
-	err := a.downloadManager.Delete(infoHash)
+func (a *App) DeleteDownload(infoHash string, deleteFiles bool) string {
+	err := a.downloadManager.Delete(infoHash, deleteFiles)
 	if err != nil {
 		return "Error: " + err.Error()
 	}
