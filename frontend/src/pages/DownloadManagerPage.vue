@@ -6,6 +6,12 @@
       <div class="flex gap-6 items-start">
         <!-- Sidebar -->
         <aside class="w-64 bg-white rounded-lg shadow p-4 sticky top-4 flex-shrink-0 h-fit overflow-y-auto max-h-[calc(100vh-8rem)]">
+          <!-- Total Speed -->
+          <div class="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-100">
+            <h2 class="text-xs font-semibold text-blue-800 uppercase tracking-wide mb-1">总下载速度</h2>
+            <div class="text-2xl font-bold text-blue-600">{{ formatSpeed(totalSpeed) }}</div>
+          </div>
+
           <!-- Status Filter -->
           <h2 class="font-bold mb-2 text-gray-700 px-3">状态</h2>
           <ul class="space-y-1 mb-6">
@@ -286,6 +292,10 @@ const columns = ref([
   { label: '创建时间', width: 10, key: 'createdAt' as keyof DownloadInfo, sortable: true },
   { label: '操作', width: 15, key: undefined, sortable: false },
 ]);
+
+const totalSpeed = computed(() => {
+  return downloads.value.reduce((acc, task) => acc + task.speed, 0);
+});
 
 // Filtered downloads based on category and status
 const filteredDownloads = computed(() => {

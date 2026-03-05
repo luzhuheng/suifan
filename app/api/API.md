@@ -64,6 +64,7 @@ interface RSSContent {
 ```typescript
 interface Config {
   download_path: string; // 下载路径
+  download_speed_limit: number; // 下载限速 (KB/s), 0 为不限速
 }
 ```
 

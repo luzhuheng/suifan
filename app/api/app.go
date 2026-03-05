@@ -52,6 +52,13 @@ func (a *App) Startup(ctx context.Context) {
 		fmt.Printf("Error loading config: %v\n", err)
 	}
 
+	// Apply speed limit from config
+	config := a.configService.GetConfig()
+	if config.DownloadSpeedLimit > 0 {
+		a.downloadManager.SetGlobalSpeedLimit(config.DownloadSpeedLimit * 1024)
+		fmt.Printf("Applied download speed limit: %d KB/s\n", config.DownloadSpeedLimit)
+	}
+
 	// 获取用户目录
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
@@ -294,5 +301,7 @@ func (a *App) SaveConfig(config models.Config) string {
 	if err != nil {
 		return "Error: " + err.Error()
 	}
+	// Update runtime download limit
+	a.downloadManager.SetGlobalSpeedLimit(config.DownloadSpeedLimit * 1024)
 	return "配置保存成功"
 }

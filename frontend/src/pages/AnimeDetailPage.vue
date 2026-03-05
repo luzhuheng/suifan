@@ -84,36 +84,21 @@
               <h2 class="text-2xl font-bold text-gray-800">{{ anime.title }}</h2>
 
               <div class="bg-gray-50 rounded-2xl p-6">
-                <h4 class="text-lg font-bold text-gray-800 mb-4">操作</h4>
-                <button @click="toggleAutoDownload"
-                  class="w-full !rounded-button whitespace-nowrap px-4 py-3 rounded-xl transition-all flex items-center justify-center shadow-sm font-medium"
-                  :class="isAutoDownload ? 'bg-purple-100 text-purple-600 border border-purple-200 hover:bg-purple-200' : 'bg-purple-600 text-black hover:bg-purple-700'">
-                  <i class="fas mr-2" :class="isAutoDownload ? 'fa-check-circle' : 'fa-magic'"></i>
-                  {{ isAutoDownload ? '已开启自动订阅' : '开启自动订阅' }}
-                </button>
                 <div class="space-y-3">
+                  <button @click="toggleAutoDownload"
+                    class="w-full !rounded-button whitespace-nowrap px-4 py-3 rounded-xl transition-all flex items-center justify-center shadow-sm font-medium border"
+                    :class="isAutoDownload ? 'bg-purple-50 text-purple-600 border-purple-200 hover:bg-purple-100' : 'bg-purple-600 text-black border-transparent hover:bg-purple-700 shadow-purple-200'">
+                    <i class="fas mr-2" :class="isAutoDownload ? 'fa-check-circle' : 'fa-magic'"></i>
+                    {{ isAutoDownload ? '已开启自动订阅' : '开启自动订阅' }}
+                  </button>
                   <button @click="refreshAnime"
-                    class="w-full !rounded-button whitespace-nowrap bg-white border border-gray-200 text-gray-700 px-4 py-3 rounded-xl hover:bg-gray-50 hover:border-gray-300 transition-all flex items-center justify-center shadow-sm">
+                    class="w-full !rounded-button whitespace-nowrap bg-white border border-gray-200 text-gray-700 px-4 py-3 rounded-xl hover:bg-gray-50 hover:border-gray-300 transition-all flex items-center justify-center shadow-sm font-medium">
                     <i class="fas fa-sync-alt mr-2 text-blue-500"></i> 刷新信息
                   </button>
                   <button @click="unsubscribe"
-                    class="w-full !rounded-button whitespace-nowrap bg-red-50 text-red-600 px-4 py-3 rounded-xl hover:bg-red-100 transition-all flex items-center justify-center font-medium">
+                    class="w-full !rounded-button whitespace-nowrap bg-white border border-red-200 text-red-600 px-4 py-3 rounded-xl hover:bg-red-50 hover:border-red-300 transition-all flex items-center justify-center shadow-sm font-medium">
                     <i class="fas fa-trash-alt mr-2"></i> 取消订阅
                   </button>
-                </div>
-              </div>
-
-              <div class="bg-blue-50 rounded-2xl p-6">
-                <h4 class="text-lg font-bold text-gray-800 mb-4">订阅详情</h4>
-                <div class="space-y-4 text-sm">
-                  <div class="flex justify-between">
-                    <span class="text-gray-500">最后更新</span>
-                    <span class="text-gray-800 font-medium">{{ anime.lastUpdated }}</span>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-gray-500">状态</span>
-                    <span class="text-gray-800 font-medium capitalize">{{ getStatusText(anime.status) }}</span>
-                  </div>
                 </div>
               </div>
             </div>

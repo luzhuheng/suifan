@@ -16,12 +16,27 @@
                 type="text" 
                 id="downloadPath" 
                 v-model="config.download_path" 
-                class="flex-1 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border"
+                class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border"
                 placeholder="例如: D:\AnimeDownloads"
                 required
               />
             </div>
             <p class="mt-1 text-sm text-gray-500">番剧将会下载到此文件夹中。</p>
+          </div>
+
+          <div>
+            <label for="downloadSpeedLimit" class="block text-sm font-medium text-gray-700 mb-1">下载限速 (KB/s)</label>
+            <div class="flex">
+              <input 
+                type="number" 
+                id="downloadSpeedLimit" 
+                v-model.number="config.download_speed_limit" 
+                class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border"
+                placeholder="0"
+                min="0"
+              />
+            </div>
+            <p class="mt-1 text-sm text-gray-500">设置全局最大下载速度。设置为 0 表示不限速。</p>
           </div>
 
           <div class="flex items-center justify-end pt-4 border-t border-gray-200">
@@ -52,7 +67,8 @@ import { apiClient } from '../api/client';
 import type { Config } from '../types/config';
 
 const config = ref<Config>({
-  download_path: ''
+  download_path: '',
+  download_speed_limit: 0
 });
 const loading = ref(false);
 const message = ref('');
