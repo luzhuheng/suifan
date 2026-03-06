@@ -16,6 +16,7 @@ declare global {
           AddAutoDownloadTask(rssLink: string): Promise<string>;
           RemoveAutoDownloadTask(rssLink: string): Promise<string>;
           GetBangumiRSSContent(bangumiId: string): Promise<RSSContent>;
+          GetMikanBangumiPage(bangumiId: string): Promise<string>;
           GetRSSDetails(url: string): Promise<RSSDetailsResponse>;
           FetchRSS(url: string): Promise<string>;
           UpdateAnimeFilters(bangumiId: string, include: string, exclude: string): Promise<string>;
@@ -260,6 +261,24 @@ export class ApiClient {
         throw new Error(`Failed to fetch RSS content: ${response.status}`);
       }
       return response.json();
+    }
+  }
+
+  async getMikanBangumiPage(bangumiId: string): Promise<string> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.GetMikanBangumiPage(bangumiId);
+      } catch (err) {
+        console.error('Wails GetMikanBangumiPage error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/mikan/bangumi/page?bangumiId=${encodeURIComponent(bangumiId)}`);
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to fetch mikan bangumi page: ${response.status} ${errorText}`);
+      }
+      return response.text();
     }
   }
 

@@ -5,6 +5,7 @@ import (
 	"anime-rss-downloader/app/models"
 	"context"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 )
@@ -223,6 +224,26 @@ func (a *App) FetchRSS(uri string) (string, error) {
 		return "", err
 	}
 	return resp, nil
+}
+
+// GetBangumiCoverFlowByDayOfWeek 获取米卡当季番剧展示 HTML
+func (a *App) GetBangumiCoverFlowByDayOfWeek(year string, seasonStr string) (string, error) {
+	query := url.Values{}
+	query.Set("year", year)
+	query.Set("seasonStr", seasonStr)
+	headers := map[string]string{
+		"Connection": "keep-alive",
+	}
+	targetURL := "https://mikanime.tv/Home/BangumiCoverFlowByDayOfWeek?" + query.Encode()
+	return a.rssService.FetchRawWithHeaders(targetURL, headers)
+}
+
+func (a *App) GetMikanBangumiPage(bangumiId string) (string, error) {
+	headers := map[string]string{
+		"Connection": "keep-alive",
+	}
+	targetURL := fmt.Sprintf("https://mikanime.tv/Home/Bangumi/%s", url.PathEscape(bangumiId))
+	return a.rssService.FetchRawWithHeaders(targetURL, headers)
 }
 
 // GetDownloadStatus 批量获取下载状态

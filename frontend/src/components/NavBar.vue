@@ -11,6 +11,9 @@
       <router-link to="/downloads" class="text-gray-600 hover:text-blue-500 transition-colors duration-200 flex items-center">
         <i class="fas fa-download mr-1"></i> 下载管理
       </router-link>
+      <router-link to="/mikan-season" class="text-gray-600 hover:text-blue-500 transition-colors duration-200 flex items-center">
+        <i class="fas fa-calendar-alt mr-1"></i> 当季新番
+      </router-link>
       <router-link to="/settings" class="text-gray-600 hover:text-blue-500 transition-colors duration-200 flex items-center">
         <i class="fas fa-cog mr-1"></i> 设置
       </router-link>

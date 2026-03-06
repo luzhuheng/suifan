@@ -164,6 +164,53 @@ func (h *Handler) GetBangumiRSSContent(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetBangumiCoverFlowByDayOfWeek 代理米卡当季番剧 HTML，避免前端跨域
+// GET /api/mikan/bangumi/coverflow?year=2026&seasonStr=春
+func (h *Handler) GetBangumiCoverFlowByDayOfWeek(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	year := r.URL.Query().Get("year")
+	seasonStr := r.URL.Query().Get("seasonStr")
+	if year == "" || seasonStr == "" {
+		http.Error(w, "year and seasonStr are required", http.StatusBadRequest)
+		return
+	}
+
+	result, err := h.app.GetBangumiCoverFlowByDayOfWeek(year, seasonStr)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to get cover flow content: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write([]byte(result))
+}
+
+func (h *Handler) GetMikanBangumiPage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	bangumiId := r.URL.Query().Get("bangumiId")
+	if bangumiId == "" {
+		http.Error(w, "bangumiId is required", http.StatusBadRequest)
+		return
+	}
+
+	result, err := h.app.GetMikanBangumiPage(bangumiId)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to get bangumi page: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write([]byte(result))
+}
+
 // UpdateAnimeFilters 更新番剧过滤条件
 // POST /api/bangumi/filters
 func (h *Handler) UpdateAnimeFilters(w http.ResponseWriter, r *http.Request) {

@@ -129,6 +129,18 @@ interface Config {
 *   **Web API**: `GET /api/bangumi/info?bangumiId=123`
 *   **Response**: `AnimeInfo` object
 
+#### 6.2 获取米卡当季番剧展示 HTML
+*   **功能**: 后端代理请求 Mikanani 当季番剧展示接口，返回 HTML 文本，供前端解析并避免浏览器跨域限制。
+*   **Wails**: `App.GetBangumiCoverFlowByDayOfWeek(year: string, seasonStr: string) -> Promise<string>`
+*   **Web API**: `GET /api/mikan/bangumi/coverflow?year=2026&seasonStr=春`
+*   **Response**: `text/html`
+
+#### 6.3 获取米卡番剧详情页 HTML
+*   **功能**: 后端代理请求 `Home/Bangumi/{bangumiId}` 页面，返回 HTML 文本，供前端解析番剧信息、字幕组列表与条目数据。
+*   **Wails**: `App.GetMikanBangumiPage(bangumiId: string) -> Promise<string>`
+*   **Web API**: `GET /api/mikan/bangumi/page?bangumiId=3867`
+*   **Response**: `text/html`
+
 #### 7. 获取 Bangumi RSS 链接
 *   **功能**: 获取指定 Bangumi ID 下的所有 RSS 链接。
 *   **Wails**: `App.GetBangumiRSSLinks(bangumiId: string) -> Promise<string[]>`

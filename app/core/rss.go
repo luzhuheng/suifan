@@ -2,8 +2,11 @@ package core
 
 import (
 	"anime-rss-downloader/app/models"
+	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/mmcdole/gofeed"
@@ -11,11 +14,26 @@ import (
 
 type RSSService struct {
 	parser *gofeed.Parser
+	client *http.Client
 }
 
 func NewRSSService() *RSSService {
+	transport := &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           (&net.Dialer{Timeout: 8 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          100,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   8 * time.Second,
+		ExpectContinueTimeout: 1 * time.Second,
+		ResponseHeaderTimeout: 12 * time.Second,
+	}
 	return &RSSService{
 		parser: gofeed.NewParser(),
+		client: &http.Client{
+			Timeout:   20 * time.Second,
+			Transport: transport,
+		},
 	}
 }
 
@@ -86,15 +104,49 @@ func (s *RSSService) Fetch(url string) (*models.Anime, []models.Episode, error) 
 
 // FetchRaw 获取原始 RSS 文本
 func (s *RSSService) FetchRaw(url string) (string, error) {
-	resp, err := http.Get(url)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
+	return s.FetchRawWithHeaders(url, nil)
+}
 
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
+func (s *RSSService) FetchRawWithHeaders(url string, headers map[string]string) (string, error) {
+	var lastErr error
+
+	for i := 0; i < 3; i++ {
+		req, err := http.NewRequest(http.MethodGet, url, nil)
+		if err != nil {
+			return "", err
+		}
+
+		req.Header.Set("User-Agent", "Apifox/1.0.0 (https://apifox.com)")
+		req.Header.Set("Accept", "*/*")
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+
+		resp, err := s.client.Do(req)
+		if err != nil {
+			lastErr = err
+			time.Sleep(time.Duration(i+1) * 300 * time.Millisecond)
+			continue
+		}
+
+		body, readErr := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if readErr != nil {
+			lastErr = readErr
+			time.Sleep(time.Duration(i+1) * 300 * time.Millisecond)
+			continue
+		}
+
+		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			return string(body), nil
+		}
+
+		lastErr = fmt.Errorf("http status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		if resp.StatusCode >= 400 && resp.StatusCode < 500 {
+			break
+		}
+		time.Sleep(time.Duration(i+1) * 300 * time.Millisecond)
 	}
-	return string(body), nil
+
+	return "", lastErr
 }

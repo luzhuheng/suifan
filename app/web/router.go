@@ -35,6 +35,11 @@ func NewServer(app *api.App) http.Handler {
 	// Web: GET /api/bangumi/rss/content?bangumiId=123
 	mux.HandleFunc("/api/bangumi/rss/content", enableCors(handler.GetBangumiRSSContent))
 
+	// 4.1 获取米卡当季番剧展示 HTML
+	// Web: GET /api/mikan/bangumi/coverflow?year=2026&seasonStr=春
+	mux.HandleFunc("/api/mikan/bangumi/coverflow", enableCors(handler.GetBangumiCoverFlowByDayOfWeek))
+	mux.HandleFunc("/api/mikan/bangumi/page", enableCors(handler.GetMikanBangumiPage))
+
 	// 5. 更新番剧过滤条件
 	// Web: POST /api/bangumi/filters
 	mux.HandleFunc("/api/bangumi/filters", enableCors(handler.UpdateAnimeFilters))

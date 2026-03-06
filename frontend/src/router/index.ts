@@ -3,6 +3,8 @@ import HomePage from '../pages/HomePage.vue';
 import SettingsPage from '../pages/SettingsPage.vue';
 import AnimeDetailPage from '../pages/AnimeDetailPage.vue';
 import DownloadManagerPage from '../pages/DownloadManagerPage.vue';
+import MikanSeasonPage from '../pages/MikanSeasonPage.vue';
+import MikanBangumiPage from '../pages/MikanBangumiPage.vue';
 
 const routes = [
   {
@@ -24,6 +26,16 @@ const routes = [
     path: '/settings',
     name: 'Settings',
     component: SettingsPage,
+  },
+  {
+    path: '/mikan-season',
+    name: 'MikanSeason',
+    component: MikanSeasonPage,
+  },
+  {
+    path: '/mikan-bangumi/:id',
+    name: 'MikanBangumi',
+    component: MikanBangumiPage,
   },
 ];
 
