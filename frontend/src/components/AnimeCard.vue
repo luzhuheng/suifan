@@ -7,7 +7,7 @@
       <img 
         :src="anime.coverImage" 
         alt="Anime Cover" 
-        class="w-[400px] h-[560px] object-cover"
+        :class="imageClass"
       />
     </div>
     <div class="p-4">
@@ -20,9 +20,12 @@
 <script setup lang="ts">
 import type { Anime } from '../types/anime';
 
-defineProps<{
-  anime: Anime
-}>()
+withDefaults(defineProps<{
+  anime: Anime;
+  imageClass?: string;
+}>(), {
+  imageClass: 'w-[400px] h-[560px] object-cover'
+});
 
 defineEmits<{
   (e: 'click'): void

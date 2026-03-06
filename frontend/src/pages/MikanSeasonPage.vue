@@ -14,13 +14,6 @@
             </option>
           </optgroup>
         </select>
-        <button
-          @click="fetchSeasonBangumi"
-          :disabled="loading"
-          class="!rounded-button whitespace-nowrap bg-blue-500 text-black px-4 py-2 rounded-lg hover:bg-blue-600 transition-colors duration-200 disabled:bg-gray-300 disabled:cursor-not-allowed"
-        >
-          {{ loading ? '加载中...' : '刷新当季番剧' }}
-        </button>
       </div>
       <p v-if="errorMessage" class="text-red-500 mb-6">{{ errorMessage }}</p>
 
@@ -32,6 +25,7 @@
               v-for="anime in group.items"
               :key="anime.id"
               :anime="anime"
+              image-class="w-[400px] h-[400px] object-cover"
               @click="openBangumi(anime.id)"
             />
           </div>

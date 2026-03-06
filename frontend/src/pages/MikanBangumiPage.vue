@@ -73,7 +73,6 @@
         </section>
 
         <section class="bg-white rounded-xl shadow p-6">
-          <h2 class="text-xl font-bold text-gray-800 mb-3">概况介绍</h2>
           <p class="text-gray-700 whitespace-pre-line leading-7">{{ bangumiInfo.description || '暂无介绍' }}</p>
         </section>
 
@@ -96,14 +95,23 @@
           >
             <div class="flex items-center justify-between gap-3 mb-4">
               <h3 class="text-lg font-bold text-gray-800">{{ group.name }}</h3>
-              <a
-                v-if="group.rssLink"
-                :href="group.rssLink"
-                target="_blank"
-                class="text-sm text-blue-600 hover:underline"
-              >
-                RSS
-              </a>
+              <div class="flex items-center gap-3">
+                <a
+                  v-if="group.rssLink"
+                  :href="group.rssLink"
+                  target="_blank"
+                  class="text-sm text-gray-500 hover:text-blue-600 hover:underline"
+                >
+                  RSS
+                </a>
+                <button
+                  v-if="group.rssLink"
+                  @click="handleSubscribe(group.rssLink)"
+                  class="text-sm bg-blue-100 text-blue-600 hover:bg-blue-200 px-3 py-1 rounded transition-colors"
+                >
+                  订阅
+                </button>
+              </div>
             </div>
             <div v-if="group.episodes.length === 0" class="text-gray-500">暂无条目</div>
             <div v-else class="overflow-x-auto">
@@ -172,6 +180,20 @@ import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { apiClient } from '../api/client';
 import NavBar from '../components/NavBar.vue';
+
+const handleSubscribe = async (rssLink: string) => {
+  if (!confirm('确定要订阅该番剧吗？')) {
+    return;
+  }
+  
+  try {
+    await apiClient.addBangumiSubscription(rssLink);
+    alert('订阅成功！');
+  } catch (error) {
+    console.error('Failed to subscribe:', error);
+    alert('订阅失败: ' + (error instanceof Error ? error.message : String(error)));
+  }
+};
 
 interface BangumiInfo {
   title: string;
