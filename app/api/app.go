@@ -24,11 +24,13 @@ type App struct {
 	bangumiService  *core.BangumiService
 	configService   *core.ConfigService
 	autoDownloader  *core.AutoDownloader
+	appDir          string
 }
 
 // NewApp 创建一个新的 App 应用程序结构体
 func NewApp() *App {
-	configService := core.NewConfigService("config.json")
+	appDir := resolveAppDir()
+	configService := core.NewConfigService(filepath.Join(appDir, "config.json"))
 	// 尝试加载配置以获取下载路径
 	_ = configService.Load()
 	config := configService.GetConfig()
@@ -41,6 +43,7 @@ func NewApp() *App {
 		rssService:      core.NewRSSService(),
 		downloadManager: core.NewDownloadManager(downloadPath),
 		configService:   configService,
+		appDir:          appDir,
 	}
 }
 
@@ -60,23 +63,10 @@ func (a *App) Startup(ctx context.Context) {
 		fmt.Printf("Applied download speed limit: %d KB/s\n", config.DownloadSpeedLimit)
 	}
 
-	// 获取用户目录
-	homeDir, err := os.UserHomeDir()
-	var dbPath string
-	if err == nil {
-		appDir := filepath.Join(homeDir, ".suifan")
-		if err := os.MkdirAll(appDir, 0755); err == nil {
-			dbPath = filepath.Join(appDir, "anime.db")
-		} else {
-			fmt.Printf("Error creating app dir: %v. Fallback to suifan_data\n", err)
-			_ = os.MkdirAll("suifan_data", 0755)
-			dbPath = filepath.Join("suifan_data", "anime.db")
-		}
-	} else {
-		fmt.Printf("Error getting user home dir: %v. Fallback to suifan_data\n", err)
-		_ = os.MkdirAll("suifan_data", 0755)
-		dbPath = filepath.Join("suifan_data", "anime.db")
+	if a.appDir == "" {
+		a.appDir = resolveAppDir()
 	}
+	dbPath := filepath.Join(a.appDir, "anime.db")
 
 	// 在此初始化数据库
 	fmt.Printf("Database file location: %s\n", dbPath)
@@ -89,6 +79,21 @@ func (a *App) Startup(ctx context.Context) {
 	a.downloadManager.Init(db)
 	a.autoDownloader = core.NewAutoDownloader(db, a.downloadManager)
 	a.autoDownloader.Start()
+}
+
+func resolveAppDir() string {
+	homeDir, err := os.UserHomeDir()
+	if err == nil {
+		appDir := filepath.Join(homeDir, ".suifan")
+		if err := os.MkdirAll(appDir, 0755); err == nil {
+			return appDir
+		}
+		fmt.Printf("Error creating app dir: %v. Fallback to suifan_data\n", err)
+	} else {
+		fmt.Printf("Error getting user home dir: %v. Fallback to suifan_data\n", err)
+	}
+	_ = os.MkdirAll("suifan_data", 0755)
+	return "suifan_data"
 }
 
 // DownloadEpisode 开始下载

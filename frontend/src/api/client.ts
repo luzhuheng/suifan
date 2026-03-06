@@ -35,7 +35,7 @@ declare global {
 
 export class ApiClient {
   private isWails: boolean;
-  private baseUrl: string = 'http://localhost:8080/api';
+  private baseUrl: string = '/api';
 
   constructor() {
     // 检查 Wails 绑定是否可用
