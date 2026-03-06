@@ -444,3 +444,21 @@ func (h *Handler) RemoveAutoDownloadTask(w http.ResponseWriter, r *http.Request)
 	result := h.app.RemoveAutoDownloadTask(payload.RSSLink)
 	w.Write([]byte(result))
 }
+
+func (h *Handler) GetAutoDownloadTasks(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	result, err := h.app.GetAutoDownloadTasks()
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to get auto download tasks: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(result); err != nil {
+		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
+	}
+}

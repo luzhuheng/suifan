@@ -364,6 +364,13 @@ func (a *App) RemoveAutoDownloadTask(rssLink string) string {
 	return "Success"
 }
 
+func (a *App) GetAutoDownloadTasks() ([]models.AutoDownloadTask, error) {
+	if a.autoDownloader == nil {
+		return nil, fmt.Errorf("服务未初始化")
+	}
+	return a.autoDownloader.ListTasks()
+}
+
 // GetConfig 返回当前配置
 func (a *App) GetConfig() *models.Config {
 	return a.configService.GetConfig()

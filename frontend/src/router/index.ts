@@ -6,6 +6,7 @@ import DownloadManagerPage from '../pages/DownloadManagerPage.vue';
 import MikanSeasonPage from '../pages/MikanSeasonPage.vue';
 import MikanBangumiPage from '../pages/MikanBangumiPage.vue';
 import LogsPage from '../pages/LogsPage.vue';
+import AutoDownloadPage from '../pages/AutoDownloadPage.vue';
 
 const routes = [
   {
@@ -22,6 +23,11 @@ const routes = [
     path: '/downloads',
     name: 'Downloads',
     component: DownloadManagerPage,
+  },
+  {
+    path: '/auto-downloads',
+    name: 'AutoDownloads',
+    component: AutoDownloadPage,
   },
   {
     path: '/settings',

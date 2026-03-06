@@ -176,6 +176,24 @@ interface Config {
 *   **Web API**: `DELETE /api/download/auto`
     *   Body: `{ "rssLink": "/Bangumi?bangumiId=3870&subgroupid=1236" }`
 
+#### 7. 获取自动下载任务列表
+*   **功能**: 获取当前所有自动下载任务。
+*   **Wails**: `App.GetAutoDownloadTasks() -> Promise<AutoDownloadTask[]>`
+*   **Web API**: `GET /api/download/auto`
+*   **Response**:
+    ```json
+    [
+      {
+        "ID": 1,
+        "CreatedAt": "2026-03-07T12:00:00Z",
+        "UpdatedAt": "2026-03-07T12:00:00Z",
+        "DeletedAt": null,
+        "RSSLink": "/Bangumi?bangumiId=3870&subgroupid=1236",
+        "IsActive": true
+      }
+    ]
+    ```
+
 ### C. 下载管理 (Download)
 
 #### 1. 开始下载

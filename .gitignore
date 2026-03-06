@@ -17,3 +17,6 @@ wailsjs/
 # User Data
 *.db
 *.log
+
+release/
+Log

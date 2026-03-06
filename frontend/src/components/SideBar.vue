@@ -32,6 +32,15 @@
           <i class="fas fa-download w-5 text-center group-hover:text-blue-500" :class="{ 'mr-3': !collapsed }"></i> 
           <span v-if="!collapsed" class="whitespace-nowrap">下载管理</span>
         </router-link>
+        <router-link to="/auto-downloads" 
+          class="text-gray-600 hover:text-blue-500 hover:bg-blue-50 py-3 rounded-lg transition-colors duration-200 flex items-center group" 
+          active-class="text-blue-600 bg-blue-50 font-medium"
+          :class="collapsed ? 'justify-center px-2' : 'px-4'"
+          :title="collapsed ? '自动下载' : ''"
+        >
+          <i class="fas fa-robot w-5 text-center group-hover:text-blue-500" :class="{ 'mr-3': !collapsed }"></i> 
+          <span v-if="!collapsed" class="whitespace-nowrap">自动下载</span>
+        </router-link>
         <router-link to="/mikan-season" 
           class="text-gray-600 hover:text-blue-500 hover:bg-blue-50 py-3 rounded-lg transition-colors duration-200 flex items-center group" 
           active-class="text-blue-600 bg-blue-50 font-medium"

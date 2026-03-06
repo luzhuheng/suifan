@@ -1,4 +1,4 @@
-import type { AnimeListResponse, RSSDetailsResponse, RSSContent, DownloadInfo, AnimeInfo } from '../types/anime';
+import type { AnimeListResponse, RSSDetailsResponse, RSSContent, DownloadInfo, AnimeInfo, AutoDownloadTask } from '../types/anime';
 import type { Config } from '../types/config';
 
 export interface LogContentResponse {
@@ -21,6 +21,7 @@ declare global {
           SaveConfig(config: Config): Promise<string>;
           AddAutoDownloadTask(rssLink: string): Promise<string>;
           RemoveAutoDownloadTask(rssLink: string): Promise<string>;
+          GetAutoDownloadTasks(): Promise<AutoDownloadTask[]>;
           GetBangumiRSSContent(bangumiId: string): Promise<RSSContent>;
           GetMikanBangumiPage(bangumiId: string): Promise<string>;
           GetRSSDetails(url: string): Promise<RSSDetailsResponse>;
@@ -246,6 +247,23 @@ export class ApiClient {
       }
       
       return response.text();
+    }
+  }
+
+  async getAutoDownloadTasks(): Promise<AutoDownloadTask[]> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.GetAutoDownloadTasks();
+      } catch (err) {
+        console.error('Wails GetAutoDownloadTasks error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/download/auto`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch auto download tasks: ${response.status}`);
+      }
+      return response.json();
     }
   }
 

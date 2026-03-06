@@ -66,6 +66,15 @@ export interface RSSContent {
   is_auto_download: boolean;
 }
 
+export interface AutoDownloadTask {
+  ID: number;
+  CreatedAt: string;
+  UpdatedAt: string;
+  DeletedAt: string | null;
+  RSSLink: string;
+  IsActive: boolean;
+}
+
 export interface DownloadInfo {
   infoHash: string;
   name: string;

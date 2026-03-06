@@ -124,6 +124,14 @@ func (ad *AutoDownloader) RemoveTask(rssLink string) error {
 	return ad.db.Unscoped().Where("rss_link = ?", rssLink).Delete(&models.AutoDownloadTask{}).Error
 }
 
+func (ad *AutoDownloader) ListTasks() ([]models.AutoDownloadTask, error) {
+	var tasks []models.AutoDownloadTask
+	if err := ad.db.Order("created_at desc").Find(&tasks).Error; err != nil {
+		return nil, err
+	}
+	return tasks, nil
+}
+
 // CheckAll checks all tasks
 func (ad *AutoDownloader) CheckAll() {
 	var tasks []models.AutoDownloadTask

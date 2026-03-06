@@ -68,7 +68,9 @@ func NewServer(app *api.App) http.Handler {
 
 	// Web: POST /api/download/auto
 	mux.HandleFunc("/api/download/auto", enableCors(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost {
+		if r.Method == http.MethodGet {
+			handler.GetAutoDownloadTasks(w, r)
+		} else if r.Method == http.MethodPost {
 			handler.AddAutoDownloadTask(w, r)
 		} else if r.Method == http.MethodDelete {
 			handler.RemoveAutoDownloadTask(w, r)
