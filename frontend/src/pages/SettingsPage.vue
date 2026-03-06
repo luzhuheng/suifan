@@ -1,11 +1,12 @@
 <template>
   <div class="app-container bg-gray-50 min-h-screen">
-    <!-- 导航栏 -->
-    <NavBar />
-
     <!-- 主要内容 -->
     <main class="container mx-auto px-8 py-10">
-      <div class="bg-white rounded-lg shadow-md p-6 max-w-2xl mx-auto">
+      <div v-if="initialLoading" class="flex justify-center py-20">
+        <LoadingSpinner />
+      </div>
+
+      <div v-else class="bg-white rounded-lg shadow-md p-6 max-w-2xl mx-auto">
         <h2 class="text-2xl font-bold mb-6 text-gray-800">系统设置</h2>
         
         <form @submit.prevent="saveSettings" class="space-y-6">
@@ -45,7 +46,7 @@
               class="bg-blue-600 text-black px-4 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 flex items-center"
               :disabled="loading"
             >
-              <i v-if="loading" class="fas fa-spinner fa-spin mr-2"></i>
+              <LoadingSpinner v-if="loading" inline size="sm" class="mr-2" />
               保存配置
             </button>
           </div>
@@ -62,15 +63,16 @@
 
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue';
-import NavBar from '../components/NavBar.vue';
 import { apiClient } from '../api/client';
 import type { Config } from '../types/config';
+import LoadingSpinner from '../components/LoadingSpinner.vue';
 
 const config = ref<Config>({
   download_path: '',
   download_speed_limit: 0
 });
 const loading = ref(false);
+const initialLoading = ref(true);
 const message = ref('');
 const messageType = ref<'success' | 'error'>('success');
 
@@ -82,6 +84,8 @@ const fetchConfig = async () => {
     console.error('Failed to load config:', error);
     message.value = '无法加载配置，请检查后端服务。';
     messageType.value = 'error';
+  } finally {
+    initialLoading.value = false;
   }
 };
 

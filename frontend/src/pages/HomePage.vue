@@ -1,12 +1,13 @@
 <template>
   <div class="app-container bg-gray-50 min-h-screen">
-    <!-- 导航栏 -->
-    <NavBar @open-add-modal="showAddModal = true" />
-
     <!-- 主要内容 -->
     <main class="container mx-auto px-8 py-10">
+      <div v-if="loading" class="flex justify-center py-20">
+        <LoadingSpinner />
+      </div>
+
       <!-- 动漫列表 -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      <div v-else-if="animeList.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         <AnimeCard 
           v-for="anime in animeList" 
           :key="anime.id"
@@ -14,44 +15,35 @@
           @click="viewAnimeDetails(anime)"
         />
       </div>
+      
+      <div v-else class="text-center py-20 text-gray-500">
+        暂无订阅的番剧，请去"当季新番"添加订阅。
+      </div>
     </main>
-
-    <!-- 添加订阅模态框 -->
-    <AddSubscriptionModal 
-      :show="showAddModal" 
-      @close="showAddModal = false"
-      @submit="addSubscription"
-    />
-
-    <!-- 动漫详情视图 -->
   </div>
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, inject, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import NavBar from '../components/NavBar.vue';
 import AnimeCard from '../components/AnimeCard.vue';
-import AddSubscriptionModal from '../components/AddSubscriptionModal.vue';
+import LoadingSpinner from '../components/LoadingSpinner.vue';
 import type { Anime } from '../types/anime';
 import { apiClient } from '../api/client';
 
 const router = useRouter();
-const showAddModal = ref(false);
 const animeList = ref<Anime[]>([]);
+const loading = ref(false);
 
-const addSubscription = async (payload: { rssUrl: string; animeTitle: string }) => {
-  try {
-    await apiClient.addBangumiSubscription(payload.rssUrl);
-    showAddModal.value = false;
-    await fetchAnimeList();
-  } catch (error) {
-    console.error('Failed to add subscription:', error);
-    alert('Failed to add subscription. Please check the console for details.');
-  }
-};
+const lastSubscriptionUpdate = inject('lastSubscriptionUpdate') as any;
+if (lastSubscriptionUpdate) {
+  watch(lastSubscriptionUpdate, () => {
+    fetchAnimeList();
+  });
+}
 
 const fetchAnimeList = async () => {
+  loading.value = true;
   try {
     const res = await apiClient.getAnimeList(1, 100);
     animeList.value = res.items.map(info => ({
@@ -65,6 +57,8 @@ const fetchAnimeList = async () => {
     }));
   } catch (error) {
     console.error('Failed to fetch anime list:', error);
+  } finally {
+    loading.value = false;
   }
 };
 

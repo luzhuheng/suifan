@@ -1,9 +1,10 @@
 <template>
   <div class="min-h-screen bg-gray-50">
-    <NavBar @open-add-modal="showAddModal = true" />
-
     <main class="container mx-auto px-4 py-8">
-      <div class="flex gap-6 items-start">
+      <div v-if="initialLoading" class="flex justify-center py-20">
+        <LoadingSpinner />
+      </div>
+      <div v-else class="flex gap-6 items-start">
         <!-- Sidebar -->
         <aside class="w-64 bg-white rounded-lg shadow p-4 sticky top-4 flex-shrink-0 h-fit overflow-y-auto max-h-[calc(100vh-8rem)]">
           <!-- Total Speed -->
@@ -171,13 +172,6 @@
       </div>
     </main>
 
-    <AddSubscriptionModal 
-      :show="showAddModal" 
-      @close="showAddModal = false"
-      @submit="handleSubscription"
-    />
-
-    <!-- Delete Confirmation Modal -->
     <div v-if="showDeleteModal" class="fixed inset-0 bg-gray-600/50 overflow-y-auto h-full w-full z-50 flex items-center justify-center">
       <div class="relative bg-white rounded-lg shadow-xl p-6 w-96">
         <!-- <h3 class="text-lg font-medium leading-6 text-gray-900 mb-4">删除确认</h3>
@@ -209,13 +203,12 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
-import NavBar from '../components/NavBar.vue';
-import AddSubscriptionModal from '../components/AddSubscriptionModal.vue';
 import { apiClient } from '../api/client';
+import LoadingSpinner from '../components/LoadingSpinner.vue';
 import type { DownloadInfo } from '../types/anime';
 
 const downloads = ref<DownloadInfo[]>([]);
-const showAddModal = ref(false);
+const initialLoading = ref(true);
 const showDeleteModal = ref(false);
 const taskToDelete = ref<string | null>(null);
 let timer: number | null = null;
@@ -548,20 +541,10 @@ const formatDate = (dateStr: string) => {
   return date.toLocaleString();
 };
 
-const handleSubscription = async (payload: { rssUrl: string; animeTitle: string }) => {
-    try {
-        await apiClient.addBangumiSubscription(payload.rssUrl);
-        showAddModal.value = false;
-        alert('订阅添加成功');
-    } catch (error) {
-        console.error('Failed to add subscription:', error);
-        alert('添加订阅失败');
-    }
-}
-
-onMounted(() => {
+onMounted(async () => {
   loadColumnWidths();
-  fetchDownloads();
+  await fetchDownloads();
+  initialLoading.value = false;
   timer = window.setInterval(fetchDownloads, 1000);
 });
 

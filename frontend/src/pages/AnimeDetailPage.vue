@@ -1,10 +1,8 @@
 <template>
   <div class="min-h-screen bg-gray-50">
-    <NavBar @open-add-modal="showAddModal = true" />
-
     <main class="container mx-auto px-4 py-8">
       <div v-if="loading" class="flex justify-center items-center h-64">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+        <LoadingSpinner />
       </div>
 
       <div v-else-if="anime" class="bg-white rounded-xl shadow-lg overflow-hidden">
@@ -30,10 +28,8 @@
 
                 <div class="space-y-4">
                   <div v-if="fetchingEpisodes" class="text-center py-12 text-gray-500">
-                    <div class="animate-pulse flex flex-col items-center">
-                      <i class="fas fa-spinner fa-spin text-3xl mb-4 text-blue-400"></i>
-                      <p>正在获取剧集信息...</p>
-                    </div>
+                    <LoadingSpinner />
+                    <p>正在获取剧集信息...</p>
                   </div>
                   <div v-else-if="filteredEpisodes.length === 0"
                     class="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200 text-gray-500">
@@ -187,8 +183,6 @@
           </div>
         </div>
       </div>
-
-      <AddSubscriptionModal :show="showAddModal" @close="showAddModal = false" @submit="addSubscription" />
     </main>
   </div>
 </template>
@@ -198,8 +192,7 @@ import { ref, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { apiClient } from '../api/client';
 import type { Anime, Episode } from '../types/anime';
-import NavBar from '../components/NavBar.vue';
-import AddSubscriptionModal from '../components/AddSubscriptionModal.vue';
+import LoadingSpinner from '../components/LoadingSpinner.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -210,21 +203,9 @@ const episodes = ref<Episode[]>([]);
 const rssLink = ref<string>('');
 const loading = ref(true);
 const fetchingEpisodes = ref(false);
-const showAddModal = ref(false);
 const isAutoDownload = ref(false);
 const showUnsubscribeModal = ref(false);
 const unsubscribing = ref(false);
-
-const addSubscription = async (payload: { rssUrl: string; animeTitle: string }) => {
-  try {
-    await apiClient.addBangumiSubscription(payload.rssUrl);
-    showAddModal.value = false;
-    alert('订阅添加成功');
-  } catch (error) {
-    console.error('Failed to add subscription:', error);
-    alert('添加订阅失败: ' + error);
-  }
-};
 
 // Filter related
 const includeKeywords = ref('');

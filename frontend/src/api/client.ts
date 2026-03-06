@@ -1,4 +1,4 @@
-import type { AnimeListResponse, RSSDetailsResponse, RSSContent, DownloadInfo } from '../types/anime';
+import type { AnimeListResponse, RSSDetailsResponse, RSSContent, DownloadInfo, AnimeInfo } from '../types/anime';
 import type { Config } from '../types/config';
 
 // 扩展 window 对象以包含基于 API.md 描述的 Wails 运行时
@@ -11,6 +11,7 @@ declare global {
           DeleteBangumiSubscription(bangumiId: string, deleteFiles: boolean): Promise<string>;
           GetAnimeList(page: number, pageSize: number): Promise<AnimeListResponse>;
           GetAnimeInfo(bangumiId: string): Promise<AnimeInfo>;
+          GetBangumiRSSLinks(bangumiId: string): Promise<string[]>;
           GetConfig(): Promise<Config>;
           SaveConfig(config: Config): Promise<string>;
           AddAutoDownloadTask(rssLink: string): Promise<string>;
@@ -20,7 +21,7 @@ declare global {
           GetRSSDetails(url: string): Promise<RSSDetailsResponse>;
           FetchRSS(url: string): Promise<string>;
           UpdateAnimeFilters(bangumiId: string, include: string, exclude: string): Promise<string>;
-          DownloadEpisode(link: string, rssLink: string): Promise<string>;
+          DownloadEpisode(link: string, rssLink: string, animeTitle: string, episodeTitle: string): Promise<string>;
           GetDownloadStatus(magnetLinks: string[]): Promise<Record<string, string>>;
           GetDownloads(): Promise<DownloadInfo[]>;
           PauseDownload(infoHash: string): Promise<string>;

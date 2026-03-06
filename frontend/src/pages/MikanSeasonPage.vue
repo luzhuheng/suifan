@@ -1,6 +1,5 @@
 <template>
   <div class="app-container bg-gray-50 min-h-screen">
-    <NavBar />
     <main class="container mx-auto px-8 py-10">
       <div class="flex flex-col md:flex-row md:items-center gap-3 mb-6">
         <select
@@ -17,7 +16,11 @@
       </div>
       <p v-if="errorMessage" class="text-red-500 mb-6">{{ errorMessage }}</p>
 
-      <div v-if="groupedAnimeList.length > 0" class="space-y-10">
+      <div v-if="loading" class="flex justify-center py-20">
+        <LoadingSpinner />
+      </div>
+
+      <div v-else-if="groupedAnimeList.length > 0" class="space-y-10">
         <section v-for="group in groupedAnimeList" :key="group.category">
           <h3 class="text-xl font-bold text-gray-800 mb-4">{{ group.category }}</h3>
           <div v-if="group.items.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -33,7 +36,7 @@
         </section>
       </div>
 
-      <div v-else-if="!loading" class="text-gray-500">
+      <div v-else class="text-gray-500">
         暂无数据。
       </div>
     </main>
@@ -43,8 +46,8 @@
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import NavBar from '../components/NavBar.vue';
 import AnimeCard from '../components/AnimeCard.vue';
+import LoadingSpinner from '../components/LoadingSpinner.vue';
 import type { Anime } from '../types/anime';
 
 interface AnimeGroup {

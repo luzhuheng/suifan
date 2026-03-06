@@ -1,6 +1,5 @@
 <template>
   <div class="min-h-screen bg-gray-50">
-    <NavBar />
     <main class="container mx-auto px-4 py-8">
       <button
         @click="router.back()"
@@ -10,7 +9,7 @@
       </button>
 
       <div v-if="loading" class="flex justify-center items-center h-64">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+        <LoadingSpinner />
       </div>
 
       <div v-else-if="errorMessage" class="bg-white rounded-xl shadow p-6 text-red-500">
@@ -179,7 +178,7 @@
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { apiClient } from '../api/client';
-import NavBar from '../components/NavBar.vue';
+import LoadingSpinner from '../components/LoadingSpinner.vue';
 
 const handleSubscribe = async (rssLink: string) => {
   if (!confirm('确定要订阅该番剧吗？')) {
