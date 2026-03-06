@@ -5,6 +5,7 @@ import (
 	"anime-rss-downloader/app/models"
 	"context"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -16,6 +17,11 @@ type AnimeListResponse struct {
 	Items []models.AnimeInfo `json:"items"`
 }
 
+type LogContentResponse struct {
+	Path    string `json:"path"`
+	Content string `json:"content"`
+}
+
 // App 应用程序结构体
 type App struct {
 	ctx             context.Context
@@ -25,11 +31,16 @@ type App struct {
 	configService   *core.ConfigService
 	autoDownloader  *core.AutoDownloader
 	appDir          string
+	logFilePath     string
 }
 
 // NewApp 创建一个新的 App 应用程序结构体
 func NewApp() *App {
 	appDir := resolveAppDir()
+	logFilePath := filepath.Join(resolveRuntimeDir(), "Log")
+	if err := setupLogFile(logFilePath); err != nil {
+		fmt.Printf("Error initializing log file: %v\n", err)
+	}
 	configService := core.NewConfigService(filepath.Join(appDir, "config.json"))
 	// 尝试加载配置以获取下载路径
 	_ = configService.Load()
@@ -44,6 +55,7 @@ func NewApp() *App {
 		downloadManager: core.NewDownloadManager(downloadPath),
 		configService:   configService,
 		appDir:          appDir,
+		logFilePath:     logFilePath,
 	}
 }
 
@@ -94,6 +106,37 @@ func resolveAppDir() string {
 	}
 	_ = os.MkdirAll("suifan_data", 0755)
 	return "suifan_data"
+}
+
+func resolveRuntimeDir() string {
+	wd, err := os.Getwd()
+	if err == nil && wd != "" {
+		return wd
+	}
+
+	execPath, err := os.Executable()
+	if err == nil {
+		return filepath.Dir(execPath)
+	}
+
+	return "."
+}
+
+func setupLogFile(logFilePath string) error {
+	if err := os.MkdirAll(filepath.Dir(logFilePath), 0755); err != nil {
+		return err
+	}
+
+	file, err := os.OpenFile(logFilePath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
+	if err != nil {
+		return err
+	}
+
+	os.Stdout = file
+	os.Stderr = file
+	log.SetOutput(file)
+	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
+	return nil
 }
 
 // DownloadEpisode 开始下载
@@ -335,4 +378,28 @@ func (a *App) SaveConfig(config models.Config) string {
 	// Update runtime download limit
 	a.downloadManager.SetGlobalSpeedLimit(config.DownloadSpeedLimit * 1024)
 	return "配置保存成功"
+}
+
+func (a *App) GetLogContent() (*LogContentResponse, error) {
+	if a.logFilePath == "" {
+		return &LogContentResponse{
+			Path:    "",
+			Content: "",
+		}, nil
+	}
+
+	data, err := os.ReadFile(a.logFilePath)
+	if err != nil {
+		return nil, err
+	}
+
+	const maxBytes = 512 * 1024
+	if len(data) > maxBytes {
+		data = data[len(data)-maxBytes:]
+	}
+
+	return &LogContentResponse{
+		Path:    a.logFilePath,
+		Content: string(data),
+	}, nil
 }

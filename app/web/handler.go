@@ -272,6 +272,24 @@ func (h *Handler) HandleConfig(w http.ResponseWriter, r *http.Request) {
 	http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 }
 
+func (h *Handler) GetLogContent(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	result, err := h.app.GetLogContent()
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to get log content: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	if err := json.NewEncoder(w).Encode(result); err != nil {
+		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
+	}
+}
+
 // DownloadEpisode 处理下载请求
 // POST /api/download
 func (h *Handler) DownloadEpisode(w http.ResponseWriter, r *http.Request) {

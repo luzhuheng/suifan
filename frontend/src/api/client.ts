@@ -1,6 +1,11 @@
 import type { AnimeListResponse, RSSDetailsResponse, RSSContent, DownloadInfo, AnimeInfo } from '../types/anime';
 import type { Config } from '../types/config';
 
+export interface LogContentResponse {
+  path: string;
+  content: string;
+}
+
 // 扩展 window 对象以包含基于 API.md 描述的 Wails 运行时
 declare global {
   interface Window {
@@ -27,6 +32,7 @@ declare global {
           PauseDownload(infoHash: string): Promise<string>;
           ResumeDownload(infoHash: string): Promise<string>;
           DeleteDownload(infoHash: string, deleteFiles: boolean): Promise<string>;
+          GetLogContent(): Promise<LogContentResponse>;
         };
       };
     };
@@ -406,6 +412,23 @@ export class ApiClient {
       }
       
       return response.text();
+    }
+  }
+
+  async getLogContent(): Promise<LogContentResponse> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.GetLogContent();
+      } catch (err) {
+        console.error('Wails GetLogContent error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/logs/content`);
+      if (!response.ok) {
+        throw new Error(`Failed to get log content: ${response.status}`);
+      }
+      return response.json();
     }
   }
 

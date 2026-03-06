@@ -236,3 +236,17 @@ interface Config {
 *   **Wails**: `App.AddAutoDownloadTask(rssLink: string) -> Promise<string>`
 *   **Web API**: `POST /api/download/auto`
     *   Body: `{ "rssLink": "/Bangumi?bangumiId=3870&subgroupid=1236" }`
+
+### D. 日志管理 (Logs)
+
+#### 1. 获取运行日志内容
+*   **功能**: 获取软件运行目录下 `Log` 文件的内容（后端最多返回末尾 512KB）。
+*   **Wails**: `App.GetLogContent() -> Promise<{ path: string; content: string }>`
+*   **Web API**: `GET /api/logs/content`
+*   **Response**:
+    ```json
+    {
+      "path": "D:\\your\\run\\dir\\Log",
+      "content": "...log text..."
+    }
+    ```

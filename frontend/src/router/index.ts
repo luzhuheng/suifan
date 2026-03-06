@@ -5,6 +5,7 @@ import AnimeDetailPage from '../pages/AnimeDetailPage.vue';
 import DownloadManagerPage from '../pages/DownloadManagerPage.vue';
 import MikanSeasonPage from '../pages/MikanSeasonPage.vue';
 import MikanBangumiPage from '../pages/MikanBangumiPage.vue';
+import LogsPage from '../pages/LogsPage.vue';
 
 const routes = [
   {
@@ -26,6 +27,11 @@ const routes = [
     path: '/settings',
     name: 'Settings',
     component: SettingsPage,
+  },
+  {
+    path: '/logs',
+    name: 'Logs',
+    component: LogsPage,
   },
   {
     path: '/mikan-season',

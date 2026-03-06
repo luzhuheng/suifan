@@ -50,6 +50,15 @@
           <i class="fas fa-cog w-5 text-center group-hover:text-blue-500" :class="{ 'mr-3': !collapsed }"></i> 
           <span v-if="!collapsed" class="whitespace-nowrap">设置</span>
         </router-link>
+        <router-link to="/logs" 
+          class="text-gray-600 hover:text-blue-500 hover:bg-blue-50 py-3 rounded-lg transition-colors duration-200 flex items-center group" 
+          active-class="text-blue-600 bg-blue-50 font-medium"
+          :class="collapsed ? 'justify-center px-2' : 'px-4'"
+          :title="collapsed ? '运行日志' : ''"
+        >
+          <i class="fas fa-file-alt w-5 text-center group-hover:text-blue-500" :class="{ 'mr-3': !collapsed }"></i> 
+          <span v-if="!collapsed" class="whitespace-nowrap">运行日志</span>
+        </router-link>
       </div>
     </div>
     
