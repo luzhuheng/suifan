@@ -19,6 +19,7 @@ declare global {
           GetBangumiRSSLinks(bangumiId: string): Promise<string[]>;
           GetConfig(): Promise<Config>;
           SaveConfig(config: Config): Promise<string>;
+          SetMaxConcurrentDownloads(maxTasks: number): Promise<string>;
           AddAutoDownloadTask(rssLink: string): Promise<string>;
           RemoveAutoDownloadTask(rssLink: string): Promise<string>;
           GetAutoDownloadTasks(): Promise<AutoDownloadTask[]>;
@@ -429,6 +430,30 @@ export class ApiClient {
         throw new Error(`Failed to save config: ${response.status} ${errorText}`);
       }
       
+      return response.text();
+    }
+  }
+
+  async setMaxConcurrentDownloads(maxTasks: number): Promise<string> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.SetMaxConcurrentDownloads(maxTasks);
+      } catch (err) {
+        console.error('Wails SetMaxConcurrentDownloads error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/download/max-concurrent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ maxTasks }),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to set max concurrent downloads: ${response.status} ${errorText}`);
+      }
+
       return response.text();
     }
   }

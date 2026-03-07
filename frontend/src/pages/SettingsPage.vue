@@ -40,6 +40,21 @@
             <p class="mt-1 text-sm text-gray-500">设置全局最大下载速度。设置为 0 表示不限速。</p>
           </div>
 
+          <div>
+            <label for="maxConcurrentDownloads" class="block text-sm font-medium text-gray-700 mb-1">最大下载任务数</label>
+            <div class="flex">
+              <input
+                type="number"
+                id="maxConcurrentDownloads"
+                v-model.number="config.max_concurrent_downloads"
+                class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border"
+                placeholder="0"
+                min="0"
+              />
+            </div>
+            <p class="mt-1 text-sm text-gray-500">设置同时下载的最大任务数。设置为 0 表示不限制。</p>
+          </div>
+
           <div class="flex items-center justify-end pt-4 border-t border-gray-200">
             <button 
               type="submit" 
@@ -69,7 +84,8 @@ import LoadingSpinner from '../components/LoadingSpinner.vue';
 
 const config = ref<Config>({
   download_path: '',
-  download_speed_limit: 0
+  download_speed_limit: 0,
+  max_concurrent_downloads: 0
 });
 const loading = ref(false);
 const initialLoading = ref(true);
@@ -90,6 +106,12 @@ const fetchConfig = async () => {
 };
 
 const saveSettings = async () => {
+  if (config.value.max_concurrent_downloads < 0) {
+    message.value = '最大下载任务数不能小于 0。';
+    messageType.value = 'error';
+    return;
+  }
+
   loading.value = true;
   message.value = '';
   

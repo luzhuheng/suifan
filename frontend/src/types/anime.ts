@@ -71,7 +71,7 @@ export interface AutoDownloadTask {
   CreatedAt: string;
   UpdatedAt: string;
   DeletedAt: string | null;
-  RSSLink: string;
+  rss_link: string;
   IsActive: boolean;
 }
 

@@ -25,7 +25,8 @@ func NewConfigService(path string) *ConfigService {
 	return &ConfigService{
 		configPath: path,
 		config: &models.Config{
-			DownloadPath: `D:\AnimeDownload`, // 默认值
+			DownloadPath:           `D:\AnimeDownload`, // 默认值
+			MaxConcurrentDownloads: 0,
 		},
 	}
 }
@@ -86,7 +87,7 @@ func (s *ConfigService) save() error {
 func (s *ConfigService) GetConfig() *models.Config {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	
+
 	// 返回副本以确保调用者的线程安全
 	config := *s.config
 	return &config

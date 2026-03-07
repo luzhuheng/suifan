@@ -66,6 +66,9 @@ func NewServer(app *api.App) http.Handler {
 	// Web: POST /api/download/limit
 	mux.HandleFunc("/api/download/limit", enableCors(handler.SetSpeedLimit))
 
+	// Web: POST /api/download/max-concurrent
+	mux.HandleFunc("/api/download/max-concurrent", enableCors(handler.SetMaxConcurrentDownloads))
+
 	// Web: POST /api/download/auto
 	mux.HandleFunc("/api/download/auto", enableCors(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {

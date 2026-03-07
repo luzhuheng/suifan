@@ -395,6 +395,31 @@ func (h *Handler) SetSpeedLimit(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(result))
 }
 
+// SetMaxConcurrentDownloads 设置同时下载的最大任务数
+// POST /api/download/max-concurrent
+func (h *Handler) SetMaxConcurrentDownloads(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var payload struct {
+		MaxTasks int `json:"maxTasks"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	if payload.MaxTasks < 0 {
+		http.Error(w, "maxTasks must be >= 0", http.StatusBadRequest)
+		return
+	}
+
+	result := h.app.SetMaxConcurrentDownloads(payload.MaxTasks)
+	w.Write([]byte(result))
+}
+
 // AddAutoDownloadTask 添加自动下载任务
 // POST /api/download/auto
 func (h *Handler) AddAutoDownloadTask(w http.ResponseWriter, r *http.Request) {

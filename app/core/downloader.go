@@ -34,23 +34,27 @@ type DownloadInfo struct {
 }
 
 type downloadTask struct {
-	t         *torrent.Torrent
-	lastBytes int64
-	speed     int64
-	isPaused  bool
-	metadata  models.DownloadTask  // Cache DB model
-	lastSync  *models.DownloadTask // Cache last synced state
+	t             *torrent.Torrent
+	lastBytes     int64
+	speed         int64
+	isPaused      bool
+	pausedByLimit bool
+	metadata      models.DownloadTask  // Cache DB model
+	lastSync      *models.DownloadTask // Cache last synced state
 }
 
 type DownloadManager struct {
-	client  *torrent.Client
-	limiter *rate.Limiter
-	tasks   map[string]*downloadTask
-	mu      sync.RWMutex
-	close   chan struct{}
-	db      *gorm.DB
-	dataDir string
+	client             *torrent.Client
+	limiter            *rate.Limiter
+	tasks              map[string]*downloadTask
+	mu                 sync.RWMutex
+	close              chan struct{}
+	db                 *gorm.DB
+	dataDir            string
+	maxConcurrentTasks int
 }
+
+const defaultMaxEstablishedConns = 80
 
 func NewDownloadManager(dataDir string) *DownloadManager {
 	fmt.Println("[Downloader] Initializing DownloadManager...")
@@ -189,6 +193,7 @@ func (dm *DownloadManager) monitor() {
 				}
 				task.lastBytes = currentBytes
 			}
+			dm.enforceMaxConcurrentLocked()
 			dm.mu.Unlock()
 
 		case <-dbTicker.C:
@@ -230,7 +235,7 @@ func (dm *DownloadManager) monitor() {
 					state = "metadata"
 				} else if completed == total && total > 0 {
 					state = "completed"
-				} else if task.isPaused {
+				} else if task.isPaused || task.pausedByLimit {
 					state = "paused"
 				}
 
@@ -425,6 +430,7 @@ func (dm *DownloadManager) AddDownload(magnetLink, rssLink, animeTitle string) e
 	} else {
 		fmt.Printf("[Downloader] Task already exists for InfoHash: %s\n", infoHash)
 	}
+	dm.enforceMaxConcurrentLocked()
 	dm.mu.Unlock()
 
 	go func() {
@@ -527,7 +533,7 @@ func (dm *DownloadManager) GetDownloads() []DownloadInfo {
 			state = "metadata"
 		} else if completed == total && total > 0 {
 			state = "completed"
-		} else if task.isPaused {
+		} else if task.isPaused || task.pausedByLimit {
 			state = "paused"
 		}
 
@@ -733,11 +739,13 @@ func (dm *DownloadManager) Pause(infoHash string) error {
 	if !task.isPaused {
 		task.t.SetMaxEstablishedConns(0)
 		task.isPaused = true
+		task.pausedByLimit = false
 		// Update DB
 		if dm.db != nil {
 			dm.db.Model(&models.DownloadTask{}).Where("info_hash = ?", infoHash).Update("status", "paused")
 		}
 	}
+	dm.enforceMaxConcurrentLocked()
 	return nil
 }
 
@@ -752,7 +760,7 @@ func (dm *DownloadManager) Resume(infoHash string) error {
 	}
 
 	if task.isPaused {
-		task.t.SetMaxEstablishedConns(80) // 恢复默认值
+		task.t.SetMaxEstablishedConns(defaultMaxEstablishedConns)
 		if task.t.Info() != nil {
 			task.t.DownloadAll()
 		}
@@ -761,8 +769,23 @@ func (dm *DownloadManager) Resume(infoHash string) error {
 		if dm.db != nil {
 			dm.db.Model(&models.DownloadTask{}).Where("info_hash = ?", infoHash).Update("status", "downloading")
 		}
+	} else if task.pausedByLimit {
+		task.t.SetMaxEstablishedConns(defaultMaxEstablishedConns)
+		if task.t.Info() != nil {
+			task.t.DownloadAll()
+		}
+		task.pausedByLimit = false
 	}
+	dm.enforceMaxConcurrentLocked()
 	return nil
+}
+
+// SetMaxConcurrentTasks 设置同时下载的最大任务数，0 表示不限制
+func (dm *DownloadManager) SetMaxConcurrentTasks(maxTasks int) {
+	dm.mu.Lock()
+	defer dm.mu.Unlock()
+	dm.maxConcurrentTasks = maxTasks
+	dm.enforceMaxConcurrentLocked()
 }
 
 // SetGlobalSpeedLimit 设置全局下载速度限制 (bytes/s)
@@ -865,6 +888,11 @@ func (dm *DownloadManager) resumeTaskFromDB(task *models.DownloadTask) {
 		lastBytes: task.Downloaded,
 		metadata:  *task,
 	}
+	if task.Status == "paused" {
+		dm.tasks[infoHash].isPaused = true
+		dm.tasks[infoHash].pausedByLimit = false
+	}
+	dm.enforceMaxConcurrentLocked()
 	dm.mu.Unlock()
 
 	if task.Status == "paused" {
@@ -874,5 +902,89 @@ func (dm *DownloadManager) resumeTaskFromDB(task *models.DownloadTask) {
 			<-t.GotInfo()
 			t.DownloadAll()
 		}()
+	}
+}
+
+func (dm *DownloadManager) enforceMaxConcurrentLocked() {
+	if dm.maxConcurrentTasks <= 0 {
+		for _, task := range dm.tasks {
+			if task == nil || task.t == nil || task.isPaused || !task.pausedByLimit {
+				continue
+			}
+			task.t.SetMaxEstablishedConns(defaultMaxEstablishedConns)
+			if task.t.Info() != nil {
+				task.t.DownloadAll()
+			}
+			task.pausedByLimit = false
+		}
+		return
+	}
+
+	activeCount := 0
+	for _, task := range dm.tasks {
+		if task == nil || task.t == nil || task.isPaused || task.pausedByLimit {
+			continue
+		}
+		total := task.t.Length()
+		if total > 0 && task.t.BytesCompleted() >= total {
+			continue
+		}
+		activeCount++
+	}
+
+	if activeCount > dm.maxConcurrentTasks {
+		needPause := activeCount - dm.maxConcurrentTasks
+		for _, task := range dm.tasks {
+			if needPause <= 0 {
+				break
+			}
+			if task == nil || task.t == nil || task.isPaused || task.pausedByLimit {
+				continue
+			}
+			total := task.t.Length()
+			if total > 0 && task.t.BytesCompleted() >= total {
+				continue
+			}
+			task.t.SetMaxEstablishedConns(0)
+			task.pausedByLimit = true
+			needPause--
+		}
+	}
+
+	activeCount = 0
+	for _, task := range dm.tasks {
+		if task == nil || task.t == nil || task.isPaused || task.pausedByLimit {
+			continue
+		}
+		total := task.t.Length()
+		if total > 0 && task.t.BytesCompleted() >= total {
+			continue
+		}
+		activeCount++
+	}
+
+	if activeCount >= dm.maxConcurrentTasks {
+		return
+	}
+
+	needResume := dm.maxConcurrentTasks - activeCount
+	for _, task := range dm.tasks {
+		if needResume <= 0 {
+			break
+		}
+		if task == nil || task.t == nil || task.isPaused || !task.pausedByLimit {
+			continue
+		}
+		total := task.t.Length()
+		if total > 0 && task.t.BytesCompleted() >= total {
+			task.pausedByLimit = false
+			continue
+		}
+		task.t.SetMaxEstablishedConns(defaultMaxEstablishedConns)
+		if task.t.Info() != nil {
+			task.t.DownloadAll()
+		}
+		task.pausedByLimit = false
+		needResume--
 	}
 }

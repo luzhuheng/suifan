@@ -74,6 +74,7 @@ func (a *App) Startup(ctx context.Context) {
 		a.downloadManager.SetGlobalSpeedLimit(config.DownloadSpeedLimit * 1024)
 		fmt.Printf("Applied download speed limit: %d KB/s\n", config.DownloadSpeedLimit)
 	}
+	a.downloadManager.SetMaxConcurrentTasks(config.MaxConcurrentDownloads)
 
 	if a.appDir == "" {
 		a.appDir = resolveAppDir()
@@ -339,6 +340,15 @@ func (a *App) SetDownloadSpeedLimit(limitKB int64) string {
 	return fmt.Sprintf("Speed limit set to %d KB/s", limitKB)
 }
 
+// SetMaxConcurrentDownloads 设置同时下载的最大任务数
+func (a *App) SetMaxConcurrentDownloads(maxTasks int) string {
+	if maxTasks < 0 {
+		return "Error: maxTasks 不能小于 0"
+	}
+	a.downloadManager.SetMaxConcurrentTasks(maxTasks)
+	return fmt.Sprintf("Max concurrent downloads set to %d", maxTasks)
+}
+
 // AddAutoDownloadTask 添加自动下载任务
 func (a *App) AddAutoDownloadTask(rssLink string) string {
 	if a.autoDownloader == nil {
@@ -384,6 +394,7 @@ func (a *App) SaveConfig(config models.Config) string {
 	}
 	// Update runtime download limit
 	a.downloadManager.SetGlobalSpeedLimit(config.DownloadSpeedLimit * 1024)
+	a.downloadManager.SetMaxConcurrentTasks(config.MaxConcurrentDownloads)
 	return "配置保存成功"
 }
 

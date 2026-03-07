@@ -65,6 +65,7 @@ interface RSSContent {
 interface Config {
   download_path: string; // 下载路径
   download_speed_limit: number; // 下载限速 (KB/s), 0 为不限速
+  max_concurrent_downloads: number; // 最大并发下载任务数, 0 为不限制
 }
 ```
 
@@ -162,7 +163,7 @@ interface Config {
 *   **功能**: 保存应用配置。
 *   **Wails**: `App.SaveConfig(config: Config) -> Promise<string>`
 *   **Web API**: `POST /api/config`
-    *   Body: `{ "download_path": "D:\\AnimeDownload" }`
+    *   Body: `{ "download_path": "D:\\AnimeDownload", "download_speed_limit": 0, "max_concurrent_downloads": 3 }`
 
 #### 5. 添加自动下载任务
 *   **功能**: 添加一个 RSS 链接作为自动下载任务。后端会每小时检查更新并根据过滤条件自动添加下载。
@@ -248,6 +249,12 @@ interface Config {
 *   **Wails**: `App.SetDownloadSpeedLimit(limitKB: number) -> Promise<string>`
 *   **Web API**: `POST /api/download/limit`
     *   Body: `{ "limitKB": 1024 }`
+
+#### 4.1 设置最大并发下载任务数
+*   **功能**: 设置下载器同时下载的最大任务数，`0` 表示不限制。
+*   **Wails**: `App.SetMaxConcurrentDownloads(maxTasks: number) -> Promise<string>`
+*   **Web API**: `POST /api/download/max-concurrent`
+    *   Body: `{ "maxTasks": 3 }`
 
 #### 5. 添加自动下载任务
 *   **功能**: 添加一个 RSS 链接作为自动下载任务。后端会每小时检查更新并根据过滤条件自动添加下载。
