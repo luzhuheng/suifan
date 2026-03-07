@@ -66,6 +66,7 @@ interface Config {
   download_path: string; // 下载路径
   download_speed_limit: number; // 下载限速 (KB/s), 0 为不限速
   max_concurrent_downloads: number; // 最大并发下载任务数, 0 为不限制
+  open_browser_on_startup: boolean; // 启动软件时是否自动打开浏览器
 }
 ```
 
@@ -163,7 +164,19 @@ interface Config {
 *   **功能**: 保存应用配置。
 *   **Wails**: `App.SaveConfig(config: Config) -> Promise<string>`
 *   **Web API**: `POST /api/config`
-    *   Body: `{ "download_path": "D:\\AnimeDownload", "download_speed_limit": 0, "max_concurrent_downloads": 3 }`
+    *   Body: `{ "download_path": "D:\\AnimeDownload", "download_speed_limit": 0, "max_concurrent_downloads": 3, "open_browser_on_startup": true }`
+
+#### 3. 获取启动自动打开浏览器开关
+*   **功能**: 获取启动软件时是否自动打开浏览器界面。
+*   **Wails**: `App.GetOpenBrowserOnStartup() -> Promise<boolean>`
+*   **Web API**: `GET /api/config/open-browser`
+    *   Response: `{ "openBrowserOnStartup": true }`
+
+#### 4. 设置启动自动打开浏览器开关
+*   **功能**: 设置启动软件时是否自动打开浏览器界面。
+*   **Wails**: `App.SetOpenBrowserOnStartup(enabled: boolean) -> Promise<string>`
+*   **Web API**: `POST /api/config/open-browser`
+    *   Body: `{ "openBrowserOnStartup": true }`
 
 #### 5. 添加自动下载任务
 *   **功能**: 添加一个 RSS 链接作为自动下载任务。后端会每小时检查更新并根据过滤条件自动添加下载。

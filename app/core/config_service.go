@@ -27,6 +27,7 @@ func NewConfigService(path string) *ConfigService {
 		config: &models.Config{
 			DownloadPath:           `D:\AnimeDownload`, // 默认值
 			MaxConcurrentDownloads: 0,
+			OpenBrowserOnStartup:   true,
 		},
 	}
 }

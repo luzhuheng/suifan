@@ -84,7 +84,7 @@ func openBrowser(url string) {
 	_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
 }
 
-func runApp(handler http.Handler, port string) {
+func runApp(handler http.Handler, port string, openBrowserOnStartup bool) {
 	controller := newServerController(handler, port)
 	accessURL := fmt.Sprintf("http://localhost%s", port)
 
@@ -101,7 +101,9 @@ func runApp(handler http.Handler, port string) {
 		if err := controller.start(); err != nil {
 			log.Printf("start error: %v", err)
 		}
-		openBrowser(accessURL)
+		if openBrowserOnStartup {
+			openBrowser(accessURL)
+		}
 
 		updateMenu := func() {
 			if controller.isRunning() {

@@ -47,6 +47,7 @@ func NewServer(app *api.App) http.Handler {
 	// 6. 配置管理
 	// Web: GET/POST /api/config
 	mux.HandleFunc("/api/config", enableCors(handler.HandleConfig))
+	mux.HandleFunc("/api/config/open-browser", enableCors(handler.HandleOpenBrowserOnStartup))
 
 	mux.HandleFunc("/api/logs/content", enableCors(handler.GetLogContent))
 

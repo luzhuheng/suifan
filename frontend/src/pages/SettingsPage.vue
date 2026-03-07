@@ -55,6 +55,21 @@
             <p class="mt-1 text-sm text-gray-500">设置同时下载的最大任务数。设置为 0 表示不限制。</p>
           </div>
 
+          <div>
+            <label for="openBrowserOnStartup" class="block text-sm font-medium text-gray-700 mb-1">启动时自动打开网页</label>
+            <div class="flex items-center">
+              <input
+                id="openBrowserOnStartup"
+                v-model="config.open_browser_on_startup"
+                type="checkbox"
+                class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              />
+              <span class="ml-2 text-sm text-gray-700">
+                启用后，程序启动时会自动在浏览器打开页面。
+              </span>
+            </div>
+          </div>
+
           <div class="flex items-center justify-end pt-4 border-t border-gray-200">
             <button 
               type="submit" 
@@ -85,7 +100,8 @@ import LoadingSpinner from '../components/LoadingSpinner.vue';
 const config = ref<Config>({
   download_path: '',
   download_speed_limit: 0,
-  max_concurrent_downloads: 0
+  max_concurrent_downloads: 0,
+  open_browser_on_startup: true
 });
 const loading = ref(false);
 const initialLoading = ref(true);

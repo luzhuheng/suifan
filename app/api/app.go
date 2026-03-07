@@ -398,6 +398,20 @@ func (a *App) SaveConfig(config models.Config) string {
 	return "配置保存成功"
 }
 
+func (a *App) GetOpenBrowserOnStartup() bool {
+	config := a.configService.GetConfig()
+	return config.OpenBrowserOnStartup
+}
+
+func (a *App) SetOpenBrowserOnStartup(enabled bool) string {
+	config := a.configService.GetConfig()
+	config.OpenBrowserOnStartup = enabled
+	if err := a.configService.Save(config); err != nil {
+		return "Error: " + err.Error()
+	}
+	return "启动浏览器开关已更新"
+}
+
 func (a *App) GetLogContent() (*LogContentResponse, error) {
 	if a.logFilePath == "" {
 		return &LogContentResponse{

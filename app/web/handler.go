@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"anime-rss-downloader/app/api"
-	"anime-rss-downloader/app/models"
 )
 
 // Handler 处理 HTTP 请求
@@ -257,13 +256,44 @@ func (h *Handler) HandleConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Method == http.MethodPost {
-		var config models.Config
-		if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
+		config := h.app.GetConfig()
+		if err := json.NewDecoder(r.Body).Decode(config); err != nil {
 			http.Error(w, "Invalid JSON body", http.StatusBadRequest)
 			return
 		}
 
-		result := h.app.SaveConfig(config)
+		result := h.app.SaveConfig(*config)
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Write([]byte(result))
+		return
+	}
+
+	http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+}
+
+func (h *Handler) HandleOpenBrowserOnStartup(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_ = json.NewEncoder(w).Encode(map[string]bool{
+			"openBrowserOnStartup": h.app.GetOpenBrowserOnStartup(),
+		})
+		return
+	}
+
+	if r.Method == http.MethodPost {
+		var payload struct {
+			OpenBrowserOnStartup *bool `json:"openBrowserOnStartup"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			http.Error(w, "Invalid JSON body", http.StatusBadRequest)
+			return
+		}
+		if payload.OpenBrowserOnStartup == nil {
+			http.Error(w, "openBrowserOnStartup is required", http.StatusBadRequest)
+			return
+		}
+
+		result := h.app.SetOpenBrowserOnStartup(*payload.OpenBrowserOnStartup)
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Write([]byte(result))
 		return

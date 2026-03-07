@@ -33,7 +33,7 @@ func main() {
 	fmt.Println("  GET  /api/bangumi/list")
 	fmt.Println("  GET  /")
 
-	runApp(mux, port)
+	runApp(mux, port, app.GetOpenBrowserOnStartup())
 }
 
 func buildHTTPMux(app *api.App) (http.Handler, error) {
