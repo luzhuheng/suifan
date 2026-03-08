@@ -69,8 +69,4 @@ go build -o anime-server ./cmd/server
 - `frontend/`: Vue 3 + TypeScript 前端代码
 - `wails.json`: Wails 项目配置
 
-## 下一步开发计划
-
-1.  完善前端 UI (React 组件开发)
-2.  实现下载器集成 (对接 Aria2 或内置 Torrent 客户端)
-3.  增加定时任务调度 (RSS 自动更新)
+ go build -ldflags "-H=windowsgui" -o .\release\suifan-web.exe .\cmd\server
