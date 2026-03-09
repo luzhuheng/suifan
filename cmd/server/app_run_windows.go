@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/png"
@@ -90,6 +91,43 @@ func (c *serverController) isRunning() bool {
 
 func openBrowser(url string) {
 	_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+}
+
+func checkUpdateFromLocalAPI(baseURL string) (bool, error) {
+	resp, err := http.Get(baseURL + "/api/update/check")
+	if err != nil {
+		return false, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return false, fmt.Errorf("status %d", resp.StatusCode)
+	}
+
+	var payload struct {
+		HasUpdate     bool   `json:"hasUpdate"`
+		IsSkipped     bool   `json:"isSkipped"`
+		LatestVersion string `json:"latestVersion"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return false, err
+	}
+	if payload.HasUpdate && !payload.IsSkipped {
+		log.Printf("发现新版本: %s", payload.LatestVersion)
+		return true, nil
+	}
+	return false, nil
+}
+
+func startUpdateFromLocalAPI(baseURL string) error {
+	resp, err := http.Post(baseURL+"/api/update/start", "application/json", nil)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("status %d", resp.StatusCode)
+	}
+	return nil
 }
 
 func isICO(data []byte) bool {
@@ -230,6 +268,8 @@ func runApp(handler http.Handler, port string, openBrowserOnStartup bool) {
 		startItem := systray.AddMenuItem("启动服务", "启动后端与网页服务")
 		stopItem := systray.AddMenuItem("停止服务", "停止后端与网页服务")
 		openItem := systray.AddMenuItem("打开网页", "在浏览器打开界面")
+		checkUpdateItem := systray.AddMenuItem("检查更新", "检测是否有新版本")
+		updateNowItem := systray.AddMenuItem("立即更新", "下载并更新到新版本")
 		systray.AddSeparator()
 		exitItem := systray.AddMenuItem("退出", "退出程序")
 
@@ -266,6 +306,19 @@ func runApp(handler http.Handler, port string, openBrowserOnStartup bool) {
 					updateMenu()
 				case <-openItem.ClickedCh:
 					openBrowser(accessURL)
+				case <-checkUpdateItem.ClickedCh:
+					hasUpdate, err := checkUpdateFromLocalAPI(accessURL)
+					if err != nil {
+						log.Printf("check update error: %v", err)
+					} else if hasUpdate {
+						log.Printf("请在网页端确认更新，或点击托盘“立即更新”")
+					} else {
+						log.Printf("当前已是最新版本")
+					}
+				case <-updateNowItem.ClickedCh:
+					if err := startUpdateFromLocalAPI(accessURL); err != nil {
+						log.Printf("start update error: %v", err)
+					}
 				case <-exitItem.ClickedCh:
 					_ = controller.stop()
 					systray.Quit()

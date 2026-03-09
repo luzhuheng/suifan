@@ -302,6 +302,63 @@ func (h *Handler) HandleOpenBrowserOnStartup(w http.ResponseWriter, r *http.Requ
 	http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 }
 
+func (h *Handler) HandleUpdateCheck(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	result, err := h.app.CheckForUpdate()
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to check update: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	if err := json.NewEncoder(w).Encode(result); err != nil {
+		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
+	}
+}
+
+func (h *Handler) HandleUpdateStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	result, err := h.app.StartUpdate()
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to start update: %v", err), http.StatusBadRequest)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Write([]byte(result))
+}
+
+func (h *Handler) HandleSkipUpdateVersion(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var payload struct {
+		Version string `json:"version"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "Invalid JSON body", http.StatusBadRequest)
+		return
+	}
+	if payload.Version == "" {
+		http.Error(w, "version is required", http.StatusBadRequest)
+		return
+	}
+
+	result := h.app.SkipUpdateVersion(payload.Version)
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Write([]byte(result))
+}
+
 func (h *Handler) GetLogContent(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)

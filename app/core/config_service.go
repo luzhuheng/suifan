@@ -28,6 +28,7 @@ func NewConfigService(path string) *ConfigService {
 			DownloadPath:           `D:\AnimeDownload`, // 默认值
 			MaxConcurrentDownloads: 0,
 			OpenBrowserOnStartup:   true,
+			AutoCheckUpdate:        true,
 		},
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 // AnimeListResponse 定义番剧列表的响应结构
@@ -30,6 +31,7 @@ type App struct {
 	bangumiService  *core.BangumiService
 	configService   *core.ConfigService
 	autoDownloader  *core.AutoDownloader
+	updateService   *core.UpdateService
 	appDir          string
 	logFilePath     string
 }
@@ -54,6 +56,7 @@ func NewApp() *App {
 		rssService:      core.NewRSSService(),
 		downloadManager: core.NewDownloadManager(downloadPath),
 		configService:   configService,
+		updateService:   core.NewUpdateService(appDir, AppVersion),
 		appDir:          appDir,
 		logFilePath:     logFilePath,
 	}
@@ -410,6 +413,33 @@ func (a *App) SetOpenBrowserOnStartup(enabled bool) string {
 		return "Error: " + err.Error()
 	}
 	return "启动浏览器开关已更新"
+}
+
+func (a *App) CheckForUpdate() (*models.UpdateInfo, error) {
+	config := a.configService.GetConfig()
+	return a.updateService.Check(config)
+}
+
+func (a *App) StartUpdate() (string, error) {
+	config := a.configService.GetConfig()
+	version, err := a.updateService.StartUpdate(config)
+	if err != nil {
+		return "", err
+	}
+	go func() {
+		time.Sleep(1500 * time.Millisecond)
+		os.Exit(0)
+	}()
+	return "正在更新到版本 " + version + "，程序将自动重启", nil
+}
+
+func (a *App) SkipUpdateVersion(version string) string {
+	config := a.configService.GetConfig()
+	config.SkippedUpdateVersion = version
+	if err := a.configService.Save(config); err != nil {
+		return "Error: " + err.Error()
+	}
+	return "已跳过版本 " + version
 }
 
 func (a *App) GetLogContent() (*LogContentResponse, error) {

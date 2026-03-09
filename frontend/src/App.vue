@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, provide } from 'vue';
+import { onMounted, provide, ref } from 'vue';
 import SideBar from './components/SideBar.vue';
 import AddSubscriptionModal from './components/AddSubscriptionModal.vue';
-import { apiClient } from './api/client';
+import { apiClient, type UpdateInfo } from './api/client';
 
 const showAddModal = ref(false);
 const lastSubscriptionUpdate = ref(Date.now());
@@ -21,6 +21,40 @@ const handleAddSubscription = async (payload: { rssUrl: string; animeTitle: stri
     alert('订阅失败: ' + (error instanceof Error ? error.message : String(error)));
   }
 };
+
+const promptUpdate = async (updateInfo: UpdateInfo) => {
+  const detail = `发现新版本 ${updateInfo.latestVersion}（当前 ${updateInfo.currentVersion}）\n来源：${updateInfo.source}\n\n${updateInfo.releaseNotes || '暂无更新说明'}\n\n是否立即更新？`;
+  const shouldUpdateNow = window.confirm(detail);
+  if (shouldUpdateNow) {
+    const result = await apiClient.startUpdate();
+    alert(result);
+    return;
+  }
+  const shouldSkip = window.confirm(`是否跳过版本 ${updateInfo.latestVersion} 的提醒？`);
+  if (shouldSkip) {
+    await apiClient.skipUpdateVersion(updateInfo.latestVersion);
+    alert(`已跳过版本 ${updateInfo.latestVersion}`);
+  }
+};
+
+const checkUpdateOnStartup = async () => {
+  try {
+    const config = await apiClient.getConfig();
+    if (!config.auto_check_update) {
+      return;
+    }
+    const updateInfo = await apiClient.checkForUpdate();
+    if (updateInfo.hasUpdate && !updateInfo.isSkipped) {
+      await promptUpdate(updateInfo);
+    }
+  } catch (error) {
+    console.error('Failed to check update on startup:', error);
+  }
+};
+
+onMounted(() => {
+  checkUpdateOnStartup();
+});
 </script>
 
 <template>

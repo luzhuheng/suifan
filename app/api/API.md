@@ -67,6 +67,10 @@ interface Config {
   download_speed_limit: number; // 下载限速 (KB/s), 0 为不限速
   max_concurrent_downloads: number; // 最大并发下载任务数, 0 为不限制
   open_browser_on_startup: boolean; // 启动软件时是否自动打开浏览器
+  auto_check_update: boolean; // 启动时是否自动检查更新
+  github_latest_release_api: string; // GitHub 最新版本接口地址
+  gitee_latest_release_api: string; // Gitee 最新版本接口地址
+  skipped_update_version: string; // 跳过提醒的版本号
 }
 ```
 
@@ -164,7 +168,7 @@ interface Config {
 *   **功能**: 保存应用配置。
 *   **Wails**: `App.SaveConfig(config: Config) -> Promise<string>`
 *   **Web API**: `POST /api/config`
-    *   Body: `{ "download_path": "D:\\AnimeDownload", "download_speed_limit": 0, "max_concurrent_downloads": 3, "open_browser_on_startup": true }`
+    *   Body: `{ "download_path": "D:\\AnimeDownload", "download_speed_limit": 0, "max_concurrent_downloads": 3, "open_browser_on_startup": true, "auto_check_update": true, "github_latest_release_api": "https://api.github.com/repos/{owner}/{repo}/releases/latest", "gitee_latest_release_api": "https://gitee.com/api/v5/repos/{owner}/{repo}/releases/latest", "skipped_update_version": "" }`
 
 #### 3. 获取启动自动打开浏览器开关
 *   **功能**: 获取启动软件时是否自动打开浏览器界面。
@@ -288,3 +292,190 @@ interface Config {
       "content": "...log text..."
     }
     ```
+
+### E. 更新管理 (Update)
+
+#### 1. 检查更新
+*   **功能**: 从配置的 GitHub/Gitee 更新源检查是否有新版本。
+*   **Wails**: `App.CheckForUpdate() -> Promise<UpdateInfo>`
+*   **Web API**: `GET /api/update/check`
+*   **Response**:
+    ```json
+    {
+      "currentVersion": "1.0.0",
+      "latestVersion": "1.0.1",
+      "hasUpdate": true,
+      "isSkipped": false,
+      "source": "github",
+      "downloadURL": "https://...",
+      "assetName": "suifan-windows-amd64.exe",
+      "releaseNotes": "fix: ...",
+      "publishedAt": "2026-03-09T12:00:00Z",
+      "message": "检测到新版本"
+    }
+    ```
+
+#### 2. 开始更新
+*   **功能**: 下载新版本并触发替换当前可执行文件，随后自动重启程序。
+*   **Wails**: `App.StartUpdate() -> Promise<string>`
+*   **Web API**: `POST /api/update/start`
+
+#### 3. 跳过版本提醒
+*   **功能**: 记录要跳过提醒的版本号。
+*   **Wails**: `App.SkipUpdateVersion(version: string) -> Promise<string>`
+*   **Web API**: `POST /api/update/skip`
+    *   Body: `{ "version": "1.0.1" }`
+
+---
+
+## 3. 发布后执行与验证手册（更新功能）
+
+本节用于指导你在“发布新版本”后，按固定流程执行和验证更新功能是否可用。
+
+### A. 发布前检查清单（必须完成）
+
+#### 1. 版本号注入检查
+1. 当前运行版本来源于 `app/api/version.go` 中的 `AppVersion` 变量。
+2. 推荐在构建时注入版本号，避免手工改文件：
+
+```bash
+go build -ldflags "-H=windowsgui -X anime-rss-downloader/app/api.AppVersion=1.0.1" -o .\release\suifan-windows-amd64.exe .\cmd\server
+```
+
+3. 如果不使用 `-X` 注入，程序会使用默认版本 `0.0.0`，可能导致所有线上版本都被识别为“新版本”。
+
+#### 2. 发布资产命名检查
+更新服务会优先选择满足以下条件的资产：
+1. 文件后缀是 `.exe`
+2. 文件名包含 `windows` 或 `win`
+
+建议命名：`suifan-windows-amd64.exe`
+
+#### 3. Release API 地址检查
+在软件“设置页”或 `config.json` 中确保以下字段正确：
+1. `github_latest_release_api`
+2. `gitee_latest_release_api`
+
+示例：
+- `https://api.github.com/repos/<owner>/<repo>/releases/latest`
+- `https://gitee.com/api/v5/repos/<owner>/<repo>/releases/latest`
+
+#### 4. Tag 版本格式检查
+支持 `v1.0.1`、`1.0.1` 等格式，程序会自动归一化比较版本号。
+建议统一使用语义化版本：`v主版本.次版本.修订号`。
+
+### B. 发布执行步骤（一次发布完整流程）
+
+#### 1. 构建可执行文件
+在项目根目录执行：
+
+```bash
+go build -ldflags "-H=windowsgui -X anime-rss-downloader/app/api.AppVersion=1.0.1" -o .\release\suifan-windows-amd64.exe .\cmd\server
+```
+
+#### 2. 创建 GitHub/Gitee Release
+1. 创建新 Tag（例如 `v1.0.1`）
+2. 上传上一步构建产物 `suifan-windows-amd64.exe`
+3. 填写 Release Notes（更新说明）
+4. 发布后，确认 `releases/latest` 接口可访问
+
+#### 3. 保持旧版本客户端在线
+使用旧版本程序（例如 `1.0.0`）启动服务，确保其能访问公网。
+
+### C. 发布后验证流程（建议按顺序）
+
+#### 1. 接口可用性验证（基础）
+在旧版本客户端所在机器执行：
+
+```bash
+curl http://localhost:8080/api/update/check
+```
+
+预期：
+1. HTTP 状态码为 `200`
+2. 返回 JSON 包含 `currentVersion`、`latestVersion`、`hasUpdate`、`downloadURL`、`assetName`
+3. 当发布了更高版本时，`hasUpdate=true`
+
+#### 2. 跳过提醒验证（可选）
+执行：
+
+```bash
+curl -X POST http://localhost:8080/api/update/skip -H "Content-Type: application/json" -d "{\"version\":\"1.0.1\"}"
+```
+
+再次执行检查：
+
+```bash
+curl http://localhost:8080/api/update/check
+```
+
+预期：
+1. 返回 `isSkipped=true`
+2. 返回 `hasUpdate=false`
+3. `message` 为“该版本已被跳过提醒”
+
+#### 3. 启动更新验证（关键）
+执行：
+
+```bash
+curl -X POST http://localhost:8080/api/update/start
+```
+
+预期行为：
+1. 接口返回文本：`正在更新到版本 x.y.z，程序将自动重启`
+2. 程序下载新版本到运行目录下 `updates` 目录
+3. 程序退出
+4. 更新脚本替换旧 exe
+5. 新版本自动拉起
+
+#### 4. 更新结果验证（最终）
+新版本启动后再次执行：
+
+```bash
+curl http://localhost:8080/api/update/check
+```
+
+预期：
+1. `currentVersion` 已变成发布版本（如 `1.0.1`）
+2. `hasUpdate=false`
+3. `message` 为“当前已是最新版本”
+
+### D. 托盘菜单验证（Windows）
+
+1. 点击“检查更新”
+   - 有更新时日志提示：`发现新版本: x.y.z`
+   - 无更新时日志提示：`当前已是最新版本`
+2. 点击“立即更新”
+   - 行为应与 `POST /api/update/start` 一致
+
+### E. 常见故障与排查
+
+#### 1. 提示“未配置可用的更新源，或更新源不可访问”
+排查：
+1. 检查 `github_latest_release_api` / `gitee_latest_release_api` 是否为空
+2. 浏览器直接访问 `releases/latest` 地址，确认返回 JSON
+3. 检查网络代理或防火墙
+
+#### 2. 提示“没有可更新版本”
+排查：
+1. 新发布版本是否大于当前版本
+2. Tag 是否正确（如 `v1.0.1`）
+3. 是否误设置了 `skipped_update_version`
+
+#### 3. 提示“更新资源不可用”或“no windows asset in release”
+排查：
+1. Release 是否上传 `.exe`
+2. 资产名称是否包含 `windows`/`win`
+3. 下载地址是否可直接访问
+
+#### 4. 程序退出后未重启
+排查：
+1. 检查运行目录 `updates/update_apply.ps1` 是否生成
+2. 检查是否被安全软件拦截脚本执行
+3. 检查原 exe 文件是否被占用导致无法替换
+
+#### 5. 更新后版本号不变
+排查：
+1. 构建时是否使用 `-X anime-rss-downloader/app/api.AppVersion=...`
+2. 是否替换了错误的 exe 文件
+3. 新进程是否实际从更新后的路径启动

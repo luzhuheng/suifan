@@ -6,6 +6,19 @@ export interface LogContentResponse {
   content: string;
 }
 
+export interface UpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  isSkipped: boolean;
+  source: string;
+  downloadURL: string;
+  assetName: string;
+  releaseNotes: string;
+  publishedAt: string;
+  message: string;
+}
+
 // 扩展 window 对象以包含基于 API.md 描述的 Wails 运行时
 declare global {
   interface Window {
@@ -35,6 +48,9 @@ declare global {
           ResumeDownload(infoHash: string): Promise<string>;
           DeleteDownload(infoHash: string, deleteFiles: boolean): Promise<string>;
           GetLogContent(): Promise<LogContentResponse>;
+          CheckForUpdate(): Promise<UpdateInfo>;
+          StartUpdate(): Promise<string>;
+          SkipUpdateVersion(version: string): Promise<string>;
         };
       };
     };
@@ -472,6 +488,65 @@ export class ApiClient {
         throw new Error(`Failed to get log content: ${response.status}`);
       }
       return response.json();
+    }
+  }
+
+  async checkForUpdate(): Promise<UpdateInfo> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.CheckForUpdate();
+      } catch (err) {
+        console.error('Wails CheckForUpdate error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/update/check`);
+      if (!response.ok) {
+        throw new Error(`Failed to check update: ${response.status}`);
+      }
+      return response.json();
+    }
+  }
+
+  async startUpdate(): Promise<string> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.StartUpdate();
+      } catch (err) {
+        console.error('Wails StartUpdate error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/update/start`, {
+        method: 'POST',
+      });
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to start update: ${response.status} ${errorText}`);
+      }
+      return response.text();
+    }
+  }
+
+  async skipUpdateVersion(version: string): Promise<string> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.SkipUpdateVersion(version);
+      } catch (err) {
+        console.error('Wails SkipUpdateVersion error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/update/skip`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version }),
+      });
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to skip update version: ${response.status} ${errorText}`);
+      }
+      return response.text();
     }
   }
 

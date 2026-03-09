@@ -48,6 +48,9 @@ func NewServer(app *api.App) http.Handler {
 	// Web: GET/POST /api/config
 	mux.HandleFunc("/api/config", enableCors(handler.HandleConfig))
 	mux.HandleFunc("/api/config/open-browser", enableCors(handler.HandleOpenBrowserOnStartup))
+	mux.HandleFunc("/api/update/check", enableCors(handler.HandleUpdateCheck))
+	mux.HandleFunc("/api/update/start", enableCors(handler.HandleUpdateStart))
+	mux.HandleFunc("/api/update/skip", enableCors(handler.HandleSkipUpdateVersion))
 
 	mux.HandleFunc("/api/logs/content", enableCors(handler.GetLogContent))
 

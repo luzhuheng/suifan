@@ -70,6 +70,47 @@
             </div>
           </div>
 
+          <div>
+            <label for="autoCheckUpdate" class="block text-sm font-medium text-gray-700 mb-1">启动时自动检查更新</label>
+            <div class="flex items-center">
+              <input
+                id="autoCheckUpdate"
+                v-model="config.auto_check_update"
+                type="checkbox"
+                class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              />
+              <span class="ml-2 text-sm text-gray-700">
+                启用后，软件启动会自动检查是否有新版本。
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <label for="githubLatestReleaseApi" class="block text-sm font-medium text-gray-700 mb-1">GitHub 最新发布 API</label>
+            <div class="flex">
+              <input
+                type="text"
+                id="githubLatestReleaseApi"
+                v-model="config.github_latest_release_api"
+                class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border"
+                placeholder="https://api.github.com/repos/用户名/仓库/releases/latest"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="giteeLatestReleaseApi" class="block text-sm font-medium text-gray-700 mb-1">Gitee 最新发布 API</label>
+            <div class="flex">
+              <input
+                type="text"
+                id="giteeLatestReleaseApi"
+                v-model="config.gitee_latest_release_api"
+                class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border"
+                placeholder="https://gitee.com/api/v5/repos/用户名/仓库/releases/latest"
+              />
+            </div>
+          </div>
+
           <div class="flex items-center justify-end pt-4 border-t border-gray-200">
             <button 
               type="submit" 
@@ -101,7 +142,11 @@ const config = ref<Config>({
   download_path: '',
   download_speed_limit: 0,
   max_concurrent_downloads: 0,
-  open_browser_on_startup: true
+  open_browser_on_startup: true,
+  auto_check_update: true,
+  github_latest_release_api: '',
+  gitee_latest_release_api: '',
+  skipped_update_version: ''
 });
 const loading = ref(false);
 const initialLoading = ref(true);
