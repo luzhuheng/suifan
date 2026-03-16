@@ -23,6 +23,9 @@ type UpdateService struct {
 	httpClient     *http.Client
 	appDir         string
 	currentVersion string
+	currentRaw     string
+	targetOS       string
+	targetArch     string
 }
 
 type releaseAsset struct {
@@ -38,16 +41,24 @@ type releasePayload struct {
 }
 
 func NewUpdateService(appDir string, currentVersion string) *UpdateService {
-	version := normalizeVersion(currentVersion)
+	raw := strings.TrimSpace(currentVersion)
+	if raw == "" {
+		raw = "0.0.0"
+	}
+	version := normalizeVersion(raw)
 	if version == "" {
 		version = "0.0.0"
 	}
+	targetOS, targetArch := resolveTargetPlatform(raw)
 	return &UpdateService{
 		httpClient: &http.Client{
 			Timeout: updateCheckTimeout,
 		},
 		appDir:         appDir,
 		currentVersion: version,
+		currentRaw:     raw,
+		targetOS:       targetOS,
+		targetArch:     targetArch,
 	}
 }
 
@@ -58,7 +69,7 @@ func (s *UpdateService) Check(config *models.Config) (*models.UpdateInfo, error)
 	}
 	log.Printf("更新检查开始: current=%s selected_source=%s skipped=%s", s.currentVersion, selectedSource, strings.TrimSpace(config.SkippedUpdateVersion))
 	info := &models.UpdateInfo{
-		CurrentVersion: s.currentVersion,
+		CurrentVersion: s.currentRaw,
 	}
 
 	allCandidates := map[string]struct {
@@ -104,7 +115,7 @@ func (s *UpdateService) Check(config *models.Config) (*models.UpdateInfo, error)
 		return info, nil
 	}
 
-	best.CurrentVersion = s.currentVersion
+	best.CurrentVersion = s.currentRaw
 	best.IsSkipped = config.SkippedUpdateVersion != "" && normalizeVersion(config.SkippedUpdateVersion) == normalizeVersion(best.LatestVersion)
 	if best.IsSkipped {
 		best.HasUpdate = false
@@ -148,10 +159,10 @@ func (s *UpdateService) checkOne(source string, apiURL string) (*models.UpdateIn
 		return nil, fmt.Errorf("invalid latest version")
 	}
 
-	assetName, downloadURL := pickWindowsAsset(payload.Assets)
+	assetName, downloadURL := pickAssetForPlatform(payload.Assets, s.targetOS, s.targetArch)
 	if downloadURL == "" {
 		log.Printf("更新源缺少可用安装包: source=%s assets=%d", source, len(payload.Assets))
-		return nil, fmt.Errorf("no windows asset in release")
+		return nil, fmt.Errorf("no %s/%s asset in release", s.targetOS, s.targetArch)
 	}
 
 	hasUpdate := compareVersions(latest, s.currentVersion) > 0
@@ -313,24 +324,83 @@ func launchWindowsUpdater(targetExe string, sourceExe string, workDir string) er
 	return nil
 }
 
-func pickWindowsAsset(assets []releaseAsset) (string, string) {
+func pickAssetForPlatform(assets []releaseAsset, targetOS string, targetArch string) (string, string) {
 	if len(assets) == 0 {
 		return "", ""
+	}
+	osNeedle := strings.ToLower(strings.TrimSpace(targetOS))
+	archNeedle := strings.ToLower(strings.TrimSpace(targetArch))
+	extNeedle := ""
+	if osNeedle == "windows" {
+		extNeedle = ".exe"
 	}
 
 	for _, asset := range assets {
 		nameLower := strings.ToLower(asset.Name)
-		if strings.HasSuffix(nameLower, ".exe") && (strings.Contains(nameLower, "windows") || strings.Contains(nameLower, "win")) {
+		if osNeedle != "" && !strings.Contains(nameLower, osNeedle) {
+			continue
+		}
+		if archNeedle != "" && !strings.Contains(nameLower, archNeedle) {
+			continue
+		}
+		if extNeedle != "" && !strings.HasSuffix(nameLower, extNeedle) {
+			continue
+		}
+		return asset.Name, asset.BrowserDownloadURL
+	}
+	for _, asset := range assets {
+		nameLower := strings.ToLower(asset.Name)
+		if osNeedle != "" && !strings.Contains(nameLower, osNeedle) {
+			continue
+		}
+		if extNeedle != "" && !strings.HasSuffix(nameLower, extNeedle) {
+			continue
+		}
+		if archNeedle == "" || strings.Contains(nameLower, archNeedle) {
 			return asset.Name, asset.BrowserDownloadURL
 		}
 	}
 	for _, asset := range assets {
 		nameLower := strings.ToLower(asset.Name)
-		if strings.HasSuffix(nameLower, ".exe") {
+		if extNeedle != "" && !strings.HasSuffix(nameLower, extNeedle) {
+			continue
+		}
+		if osNeedle != "" && !strings.Contains(nameLower, osNeedle) {
+			continue
+		}
+		if archNeedle != "" && !strings.Contains(nameLower, archNeedle) {
+			continue
+		}
+		return asset.Name, asset.BrowserDownloadURL
+	}
+	for _, asset := range assets {
+		nameLower := strings.ToLower(asset.Name)
+		if extNeedle != "" && strings.HasSuffix(nameLower, extNeedle) {
 			return asset.Name, asset.BrowserDownloadURL
 		}
 	}
 	return "", ""
+}
+
+func resolveTargetPlatform(version string) (string, string) {
+	baseOS := strings.ToLower(strings.TrimSpace(runtime.GOOS))
+	baseArch := strings.ToLower(strings.TrimSpace(runtime.GOARCH))
+	raw := strings.TrimSpace(version)
+	parts := strings.SplitN(raw, "+", 2)
+	if len(parts) != 2 {
+		return baseOS, baseArch
+	}
+	platform := strings.ToLower(strings.TrimSpace(parts[1]))
+	platformParts := strings.SplitN(platform, "-", 2)
+	if len(platformParts) != 2 {
+		return baseOS, baseArch
+	}
+	parsedOS := strings.TrimSpace(platformParts[0])
+	parsedArch := strings.TrimSpace(platformParts[1])
+	if parsedOS == "" || parsedArch == "" {
+		return baseOS, baseArch
+	}
+	return parsedOS, parsedArch
 }
 
 func normalizeVersion(v string) string {
