@@ -53,6 +53,7 @@ func NewServer(app *api.App) http.Handler {
 	mux.HandleFunc("/api/update/skip", enableCors(handler.HandleSkipUpdateVersion))
 
 	mux.HandleFunc("/api/logs/content", enableCors(handler.GetLogContent))
+	mux.HandleFunc("/api/logs/clear", enableCors(handler.ClearLogContent))
 
 	// 7. 下载管理
 	// Web: POST /api/download

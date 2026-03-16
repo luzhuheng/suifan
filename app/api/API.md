@@ -293,6 +293,12 @@ interface Config {
     }
     ```
 
+#### 2. 清空运行日志内容
+*   **功能**: 清空软件运行目录下 `Log` 文件内容。
+*   **Wails**: `App.ClearLogContent() -> Promise<string>`
+*   **Web API**: `POST /api/logs/clear`
+*   **Response**: `"日志已清空"`
+
 ### E. 更新管理 (Update)
 
 #### 1. 检查更新

@@ -56,6 +56,13 @@ func (s *BangumiService) AddSubscription(rssURL string) error {
 		} else {
 			return fmt.Errorf("数据库错误: %w", result.Error)
 		}
+	} else if existingInfo.IsDelete {
+		// 已存在但处于已删除状态，重新订阅时恢复
+		if err := s.db.Model(&models.AnimeInfo{}).
+			Where("bangumi_id = ?", bangumiId).
+			Update("is_delete", false).Error; err != nil {
+			return fmt.Errorf("恢复番剧信息失败: %w", err)
+		}
 	}
 
 	// 4. 保存 RSS 链接

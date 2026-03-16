@@ -359,6 +359,7 @@ func (h *Handler) HandleSkipUpdateVersion(w http.ResponseWriter, r *http.Request
 	w.Write([]byte(result))
 }
 
+// GetLogContent 获取日志内容
 func (h *Handler) GetLogContent(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -375,6 +376,23 @@ func (h *Handler) GetLogContent(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewEncoder(w).Encode(result); err != nil {
 		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
 	}
+}
+
+// ClearLogContent 清空日志内容
+func (h *Handler) ClearLogContent(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	result, err := h.app.ClearLogContent()
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to clear log content: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Write([]byte(result))
 }
 
 // DownloadEpisode 处理下载请求

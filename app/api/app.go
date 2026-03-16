@@ -442,6 +442,7 @@ func (a *App) SkipUpdateVersion(version string) string {
 	return "已跳过版本 " + version
 }
 
+// GetLogContent 获取运行日志内容
 func (a *App) GetLogContent() (*LogContentResponse, error) {
 	if a.logFilePath == "" {
 		return &LogContentResponse{
@@ -464,4 +465,21 @@ func (a *App) GetLogContent() (*LogContentResponse, error) {
 		Path:    a.logFilePath,
 		Content: string(data),
 	}, nil
+}
+
+// ClearLogContent 清空运行日志内容
+func (a *App) ClearLogContent() (string, error) {
+	if a.logFilePath == "" {
+		return "", fmt.Errorf("日志文件路径未初始化")
+	}
+
+	file, err := os.OpenFile(a.logFilePath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0644)
+	if err != nil {
+		return "", err
+	}
+	if err := file.Close(); err != nil {
+		return "", err
+	}
+
+	return "日志已清空", nil
 }

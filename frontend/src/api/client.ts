@@ -48,6 +48,7 @@ declare global {
           ResumeDownload(infoHash: string): Promise<string>;
           DeleteDownload(infoHash: string, deleteFiles: boolean): Promise<string>;
           GetLogContent(): Promise<LogContentResponse>;
+          ClearLogContent(): Promise<string>;
           CheckForUpdate(): Promise<UpdateInfo>;
           StartUpdate(): Promise<string>;
           SkipUpdateVersion(version: string): Promise<string>;
@@ -488,6 +489,31 @@ export class ApiClient {
         throw new Error(`Failed to get log content: ${response.status}`);
       }
       return response.json();
+    }
+  }
+
+  /**
+   * 清空日志内容
+   * Wails: App.ClearLogContent()
+   * Web: POST /api/logs/clear
+   */
+  async clearLogContent(): Promise<string> {
+    if (this.isWails) {
+      try {
+        return await window.go!.api!.App!.ClearLogContent();
+      } catch (err) {
+        console.error('Wails ClearLogContent error:', err);
+        throw err;
+      }
+    } else {
+      const response = await fetch(`${this.baseUrl}/logs/clear`, {
+        method: 'POST',
+      });
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to clear log content: ${response.status} ${errorText}`);
+      }
+      return response.text();
     }
   }
 
