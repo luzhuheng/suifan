@@ -44,13 +44,9 @@ func NewApp() *App {
 		fmt.Printf("Error initializing log file: %v\n", err)
 	}
 	configService := core.NewConfigService(filepath.Join(appDir, "config.json"))
-	// 尝试加载配置以获取下载路径
 	_ = configService.Load()
 	config := configService.GetConfig()
-	downloadPath := config.DownloadPath
-	if downloadPath == "" {
-		downloadPath = "downloads"
-	}
+	downloadPath := core.NormalizeDownloadPath(config.DownloadPath)
 
 	return &App{
 		rssService:      core.NewRSSService(),
@@ -391,11 +387,12 @@ func (a *App) GetConfig() *models.Config {
 
 // SaveConfig 更新配置
 func (a *App) SaveConfig(config models.Config) string {
+	config.DownloadPath = core.NormalizeDownloadPath(config.DownloadPath)
 	err := a.configService.Save(&config)
 	if err != nil {
 		return "Error: " + err.Error()
 	}
-	// Update runtime download limit
+	a.downloadManager.SetDownloadDir(config.DownloadPath)
 	a.downloadManager.SetGlobalSpeedLimit(config.DownloadSpeedLimit * 1024)
 	a.downloadManager.SetMaxConcurrentTasks(config.MaxConcurrentDownloads)
 	return "配置保存成功"

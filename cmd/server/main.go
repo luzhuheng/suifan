@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"io/fs"
 	"log"
@@ -17,6 +18,9 @@ import (
 func main() {
 	hideStartupWindow()
 
+	portFlag := flag.String("port", "8080", "server listen port")
+	flag.Parse()
+
 	app := api.NewApp()
 	// 初始化应用程序上下文
 	app.Startup(context.Background())
@@ -26,7 +30,11 @@ func main() {
 		log.Fatal(err)
 	}
 
-	port := ":8080"
+	portValue := strings.TrimSpace(*portFlag)
+	if portValue == "" {
+		portValue = "8080"
+	}
+	port := ":" + strings.TrimPrefix(portValue, ":")
 	fmt.Printf("Server running on http://localhost%s\n", port)
 	fmt.Println("Endpoints:")
 	fmt.Println("  POST /api/subscriptions/bangumi")

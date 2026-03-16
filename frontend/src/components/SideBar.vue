@@ -85,11 +85,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 
 defineEmits<{
   (e: 'open-add-modal'): void
 }>()
 
-const collapsed = ref(false);
+const collapsedStorageKey = 'sidebar-collapsed';
+const storedCollapsed = window.localStorage.getItem(collapsedStorageKey);
+const collapsed = ref(storedCollapsed === null ? false : storedCollapsed === '1');
+
+watch(collapsed, (value) => {
+  window.localStorage.setItem(collapsedStorageKey, value ? '1' : '0');
+});
 </script>

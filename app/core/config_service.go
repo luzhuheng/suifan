@@ -5,10 +5,43 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
 const DefaultConfigFile = "config.json"
+
+func ResolveDefaultDownloadPath() string {
+	homeDir, err := os.UserHomeDir()
+	if err == nil && homeDir != "" {
+		return filepath.Join(homeDir, "download")
+	}
+	return "downloads"
+}
+
+func NormalizeDownloadPath(path string) string {
+	trimmed := strings.TrimSpace(path)
+	if trimmed == "" {
+		trimmed = ResolveDefaultDownloadPath()
+	}
+	if trimmed == "~" || strings.HasPrefix(trimmed, "~/") || strings.HasPrefix(trimmed, "~\\") {
+		homeDir, err := os.UserHomeDir()
+		if err == nil && homeDir != "" {
+			if trimmed == "~" {
+				trimmed = homeDir
+			} else {
+				trimmed = filepath.Join(homeDir, trimmed[2:])
+			}
+		}
+	}
+	trimmed = filepath.Clean(trimmed)
+	if !filepath.IsAbs(trimmed) {
+		if absPath, err := filepath.Abs(trimmed); err == nil {
+			trimmed = absPath
+		}
+	}
+	return trimmed
+}
 
 // ConfigService 管理应用程序配置
 type ConfigService struct {
@@ -25,7 +58,7 @@ func NewConfigService(path string) *ConfigService {
 	return &ConfigService{
 		configPath: path,
 		config: &models.Config{
-			DownloadPath:           `D:\AnimeDownload`, // 默认值
+			DownloadPath:           ResolveDefaultDownloadPath(),
 			MaxConcurrentDownloads: 0,
 			OpenBrowserOnStartup:   true,
 			AutoCheckUpdate:        true,
@@ -53,6 +86,7 @@ func (s *ConfigService) Load() error {
 	if err := decoder.Decode(s.config); err != nil {
 		return err
 	}
+	s.config.DownloadPath = NormalizeDownloadPath(s.config.DownloadPath)
 	return nil
 }
 
@@ -60,6 +94,7 @@ func (s *ConfigService) Load() error {
 func (s *ConfigService) Save(config *models.Config) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	config.DownloadPath = NormalizeDownloadPath(config.DownloadPath)
 	s.config = config
 	return s.save()
 }

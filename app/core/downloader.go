@@ -59,9 +59,8 @@ const defaultMaxEstablishedConns = 80
 func NewDownloadManager(dataDir string) *DownloadManager {
 	fmt.Println("[Downloader] Initializing DownloadManager...")
 	cfg := torrent.NewDefaultClientConfig()
-	if dataDir == "" {
-		dataDir = "downloads"
-	}
+	dataDir = NormalizeDownloadPath(dataDir)
+	_ = os.MkdirAll(dataDir, 0755)
 
 	// Set client data dir (for .torrent.bolt.db) to ~/.suifan
 	homeDir, err := os.UserHomeDir()
@@ -110,9 +109,27 @@ func NewDownloadManager(dataDir string) *DownloadManager {
 	// 启动监控协程
 	go dm.monitor()
 
-	fmt.Printf("[Downloader] DownloadManager initialized. DataDir: %s\n", cfg.DataDir)
+	fmt.Printf("[Downloader] DownloadManager initialized. DataDir: %s, DownloadDir: %s\n", cfg.DataDir, dataDir)
 
 	return dm
+}
+
+func (dm *DownloadManager) SetDownloadDir(dir string) {
+	normalized := NormalizeDownloadPath(dir)
+	if err := os.MkdirAll(normalized, 0755); err != nil {
+		fmt.Printf("[Downloader] Failed to create download directory %s: %v\n", normalized, err)
+		return
+	}
+	dm.mu.Lock()
+	dm.dataDir = normalized
+	dm.mu.Unlock()
+	fmt.Printf("[Downloader] Download directory updated to: %s\n", normalized)
+}
+
+func (dm *DownloadManager) getDownloadDir() string {
+	dm.mu.RLock()
+	defer dm.mu.RUnlock()
+	return dm.dataDir
 }
 
 // 缓存 Trackers 列表和上次更新时间
@@ -282,11 +299,12 @@ func (dm *DownloadManager) AddDownload(magnetLink, rssLink, animeTitle string) e
 	var err error
 
 	// Determine save directory
-	saveDir := dm.dataDir
+	saveDir := dm.getDownloadDir()
 	if animeTitle != "" {
 		safeTitle := sanitizePath(animeTitle)
-		saveDir = filepath.Join(dm.dataDir, safeTitle)
+		saveDir = filepath.Join(saveDir, safeTitle)
 	}
+	fmt.Printf("[Downloader] Download path: %s\n", saveDir)
 
 	// Determine if it is a HTTP URL or Magnet Link
 	if strings.HasPrefix(magnetLink, "http") {
@@ -855,7 +873,7 @@ func (dm *DownloadManager) resumeTaskFromDB(task *models.DownloadTask) {
 	}
 	saveDir := task.SavePath
 	if saveDir == "" {
-		saveDir = dm.dataDir
+		saveDir = dm.getDownloadDir()
 	}
 	spec.Storage = dm.newTorrentStorage(saveDir)
 	t, _, err := dm.client.AddTorrentSpec(spec)
