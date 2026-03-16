@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -39,6 +40,7 @@ type App struct {
 // NewApp 创建一个新的 App 应用程序结构体
 func NewApp() *App {
 	appDir := resolveAppDir()
+	cleanupStaleUpdates(appDir)
 	logFilePath := filepath.Join(resolveRuntimeDir(), "Log")
 	if err := setupLogFile(logFilePath); err != nil {
 		fmt.Printf("Error initializing log file: %v\n", err)
@@ -109,17 +111,40 @@ func resolveAppDir() string {
 }
 
 func resolveRuntimeDir() string {
+	execPath, err := os.Executable()
+	if err == nil && execPath != "" {
+		return filepath.Dir(execPath)
+	}
+
 	wd, err := os.Getwd()
 	if err == nil && wd != "" {
 		return wd
 	}
 
-	execPath, err := os.Executable()
-	if err == nil {
-		return filepath.Dir(execPath)
-	}
-
 	return "."
+}
+
+// cleanupStaleUpdates 清理历史更新残留文件，避免 updates 目录长期占用空间
+func cleanupStaleUpdates(appDir string) {
+	if strings.TrimSpace(appDir) == "" {
+		return
+	}
+	updatesDir := filepath.Clean(filepath.Join(appDir, "updates"))
+	execPath, err := os.Executable()
+	if err == nil && execPath != "" {
+		execDir := filepath.Clean(filepath.Dir(execPath))
+		if strings.EqualFold(execDir, updatesDir) {
+			return
+		}
+	}
+	entries, err := os.ReadDir(updatesDir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		_ = os.RemoveAll(filepath.Join(updatesDir, entry.Name()))
+	}
+	_ = os.Remove(updatesDir)
 }
 
 func setupLogFile(logFilePath string) error {

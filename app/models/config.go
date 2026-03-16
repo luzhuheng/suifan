@@ -7,7 +7,6 @@ type Config struct {
 	MaxConcurrentDownloads int    `json:"max_concurrent_downloads"`
 	OpenBrowserOnStartup   bool   `json:"open_browser_on_startup"`
 	AutoCheckUpdate        bool   `json:"auto_check_update"`
-	GithubLatestReleaseAPI string `json:"github_latest_release_api"`
-	GiteeLatestReleaseAPI  string `json:"gitee_latest_release_api"`
+	UpdateSource           string `json:"update_source"`
 	SkippedUpdateVersion   string `json:"skipped_update_version"`
 }

@@ -10,6 +10,9 @@ import (
 )
 
 const DefaultConfigFile = "config.json"
+const DefaultUpdateSource = "github"
+const DefaultGithubLatestReleaseAPI = "https://api.github.com/repos/luzhuheng/suifan/releases/latest"
+const DefaultGiteeLatestReleaseAPI = "https://gitee.com/api/v5/repos/viezq/suifan/releases/latest"
 
 func ResolveDefaultDownloadPath() string {
 	homeDir, err := os.UserHomeDir()
@@ -62,6 +65,7 @@ func NewConfigService(path string) *ConfigService {
 			MaxConcurrentDownloads: 0,
 			OpenBrowserOnStartup:   true,
 			AutoCheckUpdate:        true,
+			UpdateSource:           DefaultUpdateSource,
 		},
 	}
 }
@@ -87,6 +91,7 @@ func (s *ConfigService) Load() error {
 		return err
 	}
 	s.config.DownloadPath = NormalizeDownloadPath(s.config.DownloadPath)
+	s.config.UpdateSource = normalizeUpdateSource(s.config.UpdateSource)
 	return nil
 }
 
@@ -95,8 +100,18 @@ func (s *ConfigService) Save(config *models.Config) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	config.DownloadPath = NormalizeDownloadPath(config.DownloadPath)
+	config.UpdateSource = normalizeUpdateSource(config.UpdateSource)
 	s.config = config
 	return s.save()
+}
+
+// normalizeUpdateSource 规范化更新源配置
+func normalizeUpdateSource(source string) string {
+	value := strings.ToLower(strings.TrimSpace(source))
+	if value != "github" && value != "gitee" {
+		return DefaultUpdateSource
+	}
+	return value
 }
 
 // 内部保存方法（假设已持有锁）

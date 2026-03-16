@@ -68,8 +68,7 @@ interface Config {
   max_concurrent_downloads: number; // 最大并发下载任务数, 0 为不限制
   open_browser_on_startup: boolean; // 启动软件时是否自动打开浏览器
   auto_check_update: boolean; // 启动时是否自动检查更新
-  github_latest_release_api: string; // GitHub 最新版本接口地址
-  gitee_latest_release_api: string; // Gitee 最新版本接口地址
+  update_source: string; // 更新源选择，可选 github / gitee
   skipped_update_version: string; // 跳过提醒的版本号
 }
 ```
@@ -168,7 +167,7 @@ interface Config {
 *   **功能**: 保存应用配置。
 *   **Wails**: `App.SaveConfig(config: Config) -> Promise<string>`
 *   **Web API**: `POST /api/config`
-    *   Body: `{ "download_path": "D:\\AnimeDownload", "download_speed_limit": 0, "max_concurrent_downloads": 3, "open_browser_on_startup": true, "auto_check_update": true, "github_latest_release_api": "https://api.github.com/repos/{owner}/{repo}/releases/latest", "gitee_latest_release_api": "https://gitee.com/api/v5/repos/{owner}/{repo}/releases/latest", "skipped_update_version": "" }`
+    *   Body: `{ "download_path": "D:\\AnimeDownload", "download_speed_limit": 0, "max_concurrent_downloads": 3, "open_browser_on_startup": true, "auto_check_update": true, "update_source": "github", "skipped_update_version": "" }`
 
 #### 3. 获取启动自动打开浏览器开关
 *   **功能**: 获取启动软件时是否自动打开浏览器界面。
@@ -302,7 +301,7 @@ interface Config {
 ### E. 更新管理 (Update)
 
 #### 1. 检查更新
-*   **功能**: 从配置的 GitHub/Gitee 更新源检查是否有新版本。
+*   **功能**: 根据配置中的 `update_source` 选择 GitHub 或 Gitee 的内置更新地址检查新版本。
 *   **Wails**: `App.CheckForUpdate() -> Promise<UpdateInfo>`
 *   **Web API**: `GET /api/update/check`
 *   **Response**:
@@ -358,13 +357,11 @@ go build -ldflags "-H=windowsgui -X anime-rss-downloader/app/api.AppVersion=1.0.
 建议命名：`suifan-windows-amd64.exe`
 
 #### 3. Release API 地址检查
-在软件“设置页”或 `config.json` 中确保以下字段正确：
-1. `github_latest_release_api`
-2. `gitee_latest_release_api`
+更新地址已内置在后端代码中：
+1. GitHub: `https://api.github.com/repos/luzhuheng/suifan/releases/latest`
+2. Gitee: `https://gitee.com/api/v5/repos/viezq/suifan/releases/latest`
 
-示例：
-- `https://api.github.com/repos/<owner>/<repo>/releases/latest`
-- `https://gitee.com/api/v5/repos/<owner>/<repo>/releases/latest`
+如需修改更新地址，请改代码后重新构建，不再通过设置页或 `config.json` 配置。
 
 #### 4. Tag 版本格式检查
 支持 `v1.0.1`、`1.0.1` 等格式，程序会自动归一化比较版本号。
@@ -456,11 +453,11 @@ curl http://localhost:8080/api/update/check
 
 ### E. 常见故障与排查
 
-#### 1. 提示“未配置可用的更新源，或更新源不可访问”
+#### 1. 提示“所选更新源不可访问”
 排查：
-1. 检查 `github_latest_release_api` / `gitee_latest_release_api` 是否为空
-2. 浏览器直接访问 `releases/latest` 地址，确认返回 JSON
-3. 检查网络代理或防火墙
+1. 检查当前所选更新源是否可访问其 `releases/latest` 地址并返回 JSON
+2. 检查网络代理或防火墙
+3. 如需变更地址，修改后端内置地址并重新构建
 
 #### 2. 提示“没有可更新版本”
 排查：

@@ -86,29 +86,65 @@
           </div>
 
           <div>
-            <label for="githubLatestReleaseApi" class="block text-sm font-medium text-gray-700 mb-1">GitHub 最新发布 API</label>
-            <div class="flex">
-              <input
-                type="text"
-                id="githubLatestReleaseApi"
-                v-model="config.github_latest_release_api"
-                class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border"
-                placeholder="https://api.github.com/repos/用户名/仓库/releases/latest"
-              />
+            <label class="block text-sm font-medium text-gray-700 mb-1">更新源选择</label>
+            <div class="flex items-center gap-6">
+              <label class="inline-flex items-center">
+                <input
+                  v-model="config.update_source"
+                  type="radio"
+                  value="github"
+                  class="h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span class="ml-2 text-sm text-gray-700">GitHub</span>
+              </label>
+              <label class="inline-flex items-center">
+                <input
+                  v-model="config.update_source"
+                  type="radio"
+                  value="gitee"
+                  class="h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span class="ml-2 text-sm text-gray-700">Gitee</span>
+              </label>
             </div>
+            <p class="mt-1 text-sm text-gray-500">检查更新与执行更新会使用你选择的更新源。</p>
           </div>
 
-          <div>
-            <label for="giteeLatestReleaseApi" class="block text-sm font-medium text-gray-700 mb-1">Gitee 最新发布 API</label>
-            <div class="flex">
-              <input
-                type="text"
-                id="giteeLatestReleaseApi"
-                v-model="config.gitee_latest_release_api"
-                class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border"
-                placeholder="https://gitee.com/api/v5/repos/用户名/仓库/releases/latest"
-              />
+          <div class="rounded-md border border-gray-200 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-medium text-gray-700">版本更新</p>
+                <p class="text-xs text-gray-500">
+                  当前版本：{{ updateInfo?.currentVersion || '未知' }}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="bg-indigo-600 text-black px-4 py-2 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 flex items-center"
+                :disabled="checkingUpdate || loading"
+                @click="checkUpdate"
+              >
+                <LoadingSpinner v-if="checkingUpdate" inline size="sm" class="mr-2" />
+                检查更新
+              </button>
             </div>
+
+            <div v-if="updateInfo" class="text-sm text-gray-700 space-y-1">
+              <p>最新版本：{{ updateInfo.latestVersion || '未知' }}</p>
+              <p>更新来源：{{ updateInfo.source || '未知' }}</p>
+              <p>检测结果：{{ updateInfo.message || '无' }}</p>
+            </div>
+
+            <button
+              v-if="updateInfo && updateInfo.hasUpdate && !updateInfo.isSkipped"
+              type="button"
+              class="bg-green-600 text-black px-4 py-2 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50 flex items-center"
+              :disabled="updating || loading"
+              @click="startUpdate"
+            >
+              <LoadingSpinner v-if="updating" inline size="sm" class="mr-2" />
+              立即更新到 {{ updateInfo.latestVersion }}
+            </button>
           </div>
 
           <div class="flex items-center justify-end pt-4 border-t border-gray-200">
@@ -134,7 +170,7 @@
 
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue';
-import { apiClient } from '../api/client';
+import { apiClient, type UpdateInfo } from '../api/client';
 import type { Config } from '../types/config';
 import LoadingSpinner from '../components/LoadingSpinner.vue';
 
@@ -144,19 +180,29 @@ const config = ref<Config>({
   max_concurrent_downloads: 0,
   open_browser_on_startup: true,
   auto_check_update: true,
-  github_latest_release_api: '',
-  gitee_latest_release_api: '',
+  update_source: 'github',
   skipped_update_version: ''
 });
 const loading = ref(false);
 const initialLoading = ref(true);
 const message = ref('');
 const messageType = ref<'success' | 'error'>('success');
+const checkingUpdate = ref(false);
+const updating = ref(false);
+const updateInfo = ref<UpdateInfo | null>(null);
 
 const fetchConfig = async () => {
   try {
     const res = await apiClient.getConfig();
     config.value = res;
+    if (config.value.update_source !== 'github' && config.value.update_source !== 'gitee') {
+      config.value.update_source = 'github';
+    }
+    try {
+      updateInfo.value = await apiClient.checkForUpdate();
+    } catch (error) {
+      console.error('Failed to fetch update info while loading settings:', error);
+    }
   } catch (error) {
     console.error('Failed to load config:', error);
     message.value = '无法加载配置，请检查后端服务。';
@@ -169,6 +215,11 @@ const fetchConfig = async () => {
 const saveSettings = async () => {
   if (config.value.max_concurrent_downloads < 0) {
     message.value = '最大下载任务数不能小于 0。';
+    messageType.value = 'error';
+    return;
+  }
+  if (config.value.update_source !== 'github' && config.value.update_source !== 'gitee') {
+    message.value = '更新源只能选择 GitHub 或 Gitee。';
     messageType.value = 'error';
     return;
   }
@@ -186,6 +237,52 @@ const saveSettings = async () => {
     messageType.value = 'error';
   } finally {
     loading.value = false;
+  }
+};
+
+const checkUpdate = async () => {
+  checkingUpdate.value = true;
+  message.value = '';
+  try {
+    updateInfo.value = await apiClient.checkForUpdate();
+    if (updateInfo.value.hasUpdate && !updateInfo.value.isSkipped) {
+      message.value = `检测到新版本 ${updateInfo.value.latestVersion}，可点击“立即更新”执行升级。`;
+      messageType.value = 'success';
+      return;
+    }
+    message.value = updateInfo.value.message || '当前已是最新版本。';
+    messageType.value = 'success';
+  } catch (error) {
+    console.error('Failed to check update:', error);
+    message.value = '检查更新失败，请确认网络连接并重试。';
+    messageType.value = 'error';
+  } finally {
+    checkingUpdate.value = false;
+  }
+};
+
+const startUpdate = async () => {
+  if (!updateInfo.value || !updateInfo.value.hasUpdate || updateInfo.value.isSkipped) {
+    message.value = '当前没有可更新的版本。';
+    messageType.value = 'error';
+    return;
+  }
+  const confirmed = window.confirm(`确认更新到 ${updateInfo.value.latestVersion} 吗？更新后程序会自动重启。`);
+  if (!confirmed) {
+    return;
+  }
+  updating.value = true;
+  message.value = '';
+  try {
+    const result = await apiClient.startUpdate();
+    message.value = result;
+    messageType.value = 'success';
+  } catch (error) {
+    console.error('Failed to start update:', error);
+    message.value = error instanceof Error ? error.message : '启动更新失败，请稍后重试。';
+    messageType.value = 'error';
+  } finally {
+    updating.value = false;
   }
 };
 
